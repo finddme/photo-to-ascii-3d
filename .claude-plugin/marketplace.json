@@ -1,0 +1,12 @@
+{
+  "name": "photo-to-ascii-3d-marketplace",
+  "owner": { "name": "finddme" },
+  "description": "Marketplace for the photo-to-ascii-3d skill.",
+  "plugins": [
+    {
+      "name": "photo-to-ascii-3d",
+      "source": "./",
+      "description": "One photo to a short ASCII-art video with real 3D depth (Blender + a character-grid converter)."
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+# private workspace: samples, research, plans and design notes, renders
+/dev/
+.superpowers/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+blender-*/
+/out/
