@@ -100,7 +100,7 @@ At gate B also offer a previz when the motion or timing is the risk: a
 camera move of more than a short approach, an event timed against the camera
 (lights coming on, a pour, a build order), or a full render expected to take
 more than about 20 minutes. Say why you suggest it and the time it takes
-(about a tenth of the full render: 8 minutes against 85 for a 16-second
+(about a tenth of the full render: 8 minutes against 74 for a 16-second
 shot); the user decides. For a
 short, simple shot say a previz adds little.
 

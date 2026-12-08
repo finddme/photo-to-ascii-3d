@@ -103,20 +103,21 @@ the side coat, the cream pour, syrup, strawberries, ending on the photo's view:
 
 One photo of a tall tree in a hotel lobby. The user asked for
 a dark start: an unlit tree on black, its lights coming on from the bottom up
-while the camera circles, then the lobby's ceiling lights one by one, each
-lit spot outward from the tree.
+while the camera moves round it, then the lobby's ceiling lights one by one,
+each lit spot outward from the tree.
 
 ![six frames of the tree video from 0.5 s to 15 s](docs/images/tree-timeline.png)
 
 Two things make it work. The light front is computed from the camera angle,
-so the bulbs come on where the camera is looking and the climb takes one full
-turn (`Switch` with a helix key). The camera turns at a steady 36° a second
-with a fixed radius and eases in and out; the busier orbit of an
-earlier version made the shot dizzy.
+so the bulbs come on where the camera is looking, and the camera follows the
+climb all the way to the top (`Switch` with a helix key). The climb takes
+half a turn, at a steady 20° a second with a fixed radius, eased in and out.
+Earlier versions turned more than once round the tree, and the user found
+them dizzying.
 
 ## Previz
 
-A full render of the 16-second tree took 85 minutes. A previz renders every
+A full render of the 16-second tree took 74 minutes. A previz renders every
 4th frame with 4 samples and plays them at a quarter of the frame rate, so it
 runs the same 16 seconds; it took 8 minutes. Grainier and without the motion
 trail, but camera speed and the timing of every light are the same as in the
