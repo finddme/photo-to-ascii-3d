@@ -77,6 +77,11 @@ that was tried but never gave a clean result, so check its effect yourself.
   degrees per second (about 220 degrees in all), was the fix. [tree]
 - The camera passing about 1 m under a low ceiling's lit downlights shows
   them as big white panels sweeping across the top of the frame. [tree]
+- Ending the move high above a lit tree (4.6 m, looking down) made it read
+  dark: the branch tops hide the bulbs, and the bright floor that fills the
+  frame at the same moment lowers it further by contrast. Frame brightness
+  went up; the tree still looked darker. End at about the height of the
+  tree's middle (2.5 m). [tree]
 - At contact-sheet size small things (snow, wires) vanish; judge them on a
   full-size frame.
 

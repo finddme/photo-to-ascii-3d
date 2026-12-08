@@ -117,7 +117,7 @@ them dizzying.
 
 ## Previz
 
-A full render of the 16-second tree took 74 minutes. A previz renders every
+A full render of the 16-second tree took 102 minutes. A previz renders every
 4th frame with 4 samples and plays them at a quarter of the frame rate, so it
 runs the same 16 seconds; it took 8 minutes. Grainier and without the motion
 trail, but camera speed and the timing of every light are the same as in the
