@@ -255,13 +255,13 @@ class Space {
     const on = this.chosen ? this.chosen.size > 0 : this.selected !== null;
     if (on) { this.aside("mask", w, h); this.draws(view, 2); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h);
-    gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clearColor(.205, .205, .205, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clearColor(.095, .09, .086, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     this.draws(view, 0);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     this.guides(view, extra);
     if (on) {
       gl.disable(gl.DEPTH_TEST); gl.useProgram(this.edge.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.side.mask.tex);
-      gl.uniform1i(this.edge.u.mask, 0); gl.uniform3f(this.edge.u.colour, 1, .62, .2); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.uniform1i(this.edge.u.mask, 0); gl.uniform3f(this.edge.u.colour, 1, 1, 1); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     gl.bindVertexArray(null); gl.depthMask(true);
   }

@@ -1,7 +1,7 @@
 "use strict";
 const KO = {
   lead: "에이전트가 고른 값이에요. 움직이면 바로 보이고, 저장하면 장면에 반영돼요.",
-  views: { now: "끄기", photo: "원본", side: "저장본", wipe: "겹쳐 보기" }, view: "비교", cams: { video: "카메라 뷰", free: "자유 시점" }, camTip: { video: "영상에 나오는 화면 (0)", free: "장면을 자유롭게 둘러보기 (0)" }, modes: { ascii: "ASCII", solid: "3D" },
+  views: { now: "끄기", photo: "원본", side: "저장본", wipe: "겹쳐 보기" }, view: "비교", cams: { video: "영상", free: "둘러보기" }, camTip: { video: "영상에 나오는 화면 (0)", free: "장면을 자유롭게 둘러보기 (0)" }, modes: { ascii: "ASCII", solid: "3D" },
   now: "현재", saved: "저장본", photo: "원본",
   undoAll: "모두 초기화", undo: "실행 취소", redo: "다시 실행", undoOne: "저장된 값으로", save: "저장", saving: "저장하는 중…", nothing: "변경 사항 없음",
   count: n => `변경 사항 ${n}개`, fit: "맞춤", zoomIn: "확대", zoomOut: "축소", real: "실제 크기로",
@@ -40,7 +40,7 @@ const KO = {
   makeTime: t => `예상 시간은 ${t}이에요. 최근 프레임을 그린 속도로 계산했어요. 그동안 스튜디오는 계속 쓸 수 있지만 느려질 수 있어요.`, makeUnknown: "예상 시간은 아직 계산할 수 없어요. 보통 수십 분에서 몇 시간이 걸려요.", makeQuick: "글자 표현만 바뀌어서 장면을 다시 그리지 않아요. 몇 분이면 끝나요.",
   makeDirty: "저장하지 않은 변경은 영상에 들어가지 않아요.", makeOpen: n => `적용하지 않은 요청 ${n}개는 영상에 들어가지 않아요.`, makeFresh: f => `지금 장면으로 만든 영상이 이미 있어요: ${f}`, makeWaits: "에이전트에게 맡겼어요. 곧 시작해요.", makeBusy: "에이전트가 영상을 준비하고 있어요.",
   makeAt: (a, b) => `${b}프레임 중 ${a}프레임을 그렸어요.`, makeLeft: t => `남은 시간은 ${t}이에요.`, makeLast: "프레임을 글자로 바꿔 영상으로 묶고 있어요.", makeStopped: "지난번 영상 작업은 도중에 멈췄어요. Claude Code를 확인해 주세요.", makeDone: f => `영상이 완성됐어요: ${f}`,
-  redrawing: "다시 그리는 중", way: "카메라 경로", wayLead: "포인트를 끌어 경로를 바꾸세요. 높이는 포인트를 선택하면 나오는 파란 화살표로 조절해요.", wayHint: "경로의 포인트를 선택하세요. 왼쪽 아래에 그 순간의 카메라 뷰가 보여요.", wayPoint: (n, t) => `포인트 ${n}, ${t}`,
+  redrawing: "다시 그리는 중", photoTip: "원본 사진과 나란히 보기 (2)", photoTag: "원본 사진", way: "카메라 경로", wayLead: "포인트를 끌어 경로를 바꾸세요. 높이는 포인트를 선택하면 나오는 파란 화살표로 조절해요.", wayHint: "경로의 포인트를 선택하세요. 왼쪽 아래에 그 순간의 카메라 뷰가 보여요.", wayPoint: (n, t) => `포인트 ${n}, ${t}`,
   wayZoom: "줌", wayAdd: "포인트 추가", wayDrop: "삭제", wayCalm: "초기화", ways: "경로 기록", wayFirst: "처음 경로", wayNow: "편집 중", waySaved: t => `${t} 저장`, wayOther: "현재 저장된 경로", wayInUse: "사용 중", wayUse: "이 경로 사용", wayGuest: n => `‘${n}’ 미리보기예요. 아직 바뀌지 않았어요.`, wayAim: "시선", wayPeek: "카메라 뷰", wayBig: "카메라 뷰를 ASCII로 크게 보기", wayMoved: n => n ? `포인트 ${n}개 변경` : "처음 경로로", wayNone: "카메라 경로를 다 읽지 못해서 여기서는 편집할 수 없어요.",
   wayPlay: "미리보기", wayBack: "편집으로 돌아가기",
   foundAsks: ["리뷰 요청", "리뷰 대기 중…", "리뷰 중…"], chatHead: n => `요청 ${n}개`, picking: "선택", pickEnd: "완료", fold: "접기", request: n => `요청 ${n}`, keysHead: "단축키", dismiss: "설명 닫기", foundWaits: "리뷰를 요청했어요. 곧 시작해요.", foundQueue: "진행 중인 요청이 끝나면 리뷰를 시작해요.", foundDirty: "저장하지 않은 변경은 리뷰에 포함되지 않아요.",
@@ -53,12 +53,12 @@ const KO = {
   "no-passes": "시험 프레임이 아직 없어요.", "bad-photo": "사진을 열 수 없어요: ", manifest: "studio.json을 읽지 못해 이전 상태를 보여 주고 있어요: ",
   token: "스튜디오에 연결하지 못했어요. 이 창을 새로고침해 주세요.", offline: "스튜디오가 꺼져 있어요. 다시 켜면 이 창에서 이어서 쓸 수 있고, 바꾸던 값도 남아 있어요.", other: "문제가 생겼어요: ",
   time: "시간", sec: "초", divider: "비교 경계",
-  keys: [["휠", "확대"], ["끌기", "이동"], ["1–4", "비교 전환"], [", .", "이전·다음 순간"], ["Ctrl Z", "실행 취소"], ["0", "카메라 뷰·자유 시점"], ["Z", "ASCII·3D"], ["B", "영역 선택"], ["Ctrl S", "저장"]],
-  lookKeys: [["끌기", "회전"], ["오른쪽 끌기", "이동"], ["휠", "확대"], ["Alt 끌기", "시선 돌리기"], ["W A S D", "걷기"], ["1–6", "앞·뒤·옆·위·아래"], ["F", "선택 확대, 없으면 전체"], ["0", "카메라 뷰·자유 시점"], ["Z", "ASCII·3D"], ["B", "영역 선택"], ["Ctrl S", "저장"]],
+  keys: [["휠", "확대"], ["끌기", "이동"], ["1–4", "비교 전환"], [", .", "이전·다음 순간"], ["Ctrl Z", "실행 취소"], ["0", "영상·둘러보기"], ["Z", "ASCII·3D"], ["B", "영역 선택"], ["Ctrl S", "저장"]],
+  lookKeys: [["끌기", "회전"], ["오른쪽 끌기", "이동"], ["휠", "확대"], ["Alt 끌기", "시선 돌리기"], ["W A S D", "걷기"], ["1–6", "앞·뒤·옆·위·아래"], ["F", "선택 확대, 없으면 전체"], ["0", "영상·둘러보기"], ["Z", "ASCII·3D"], ["B", "영역 선택"], ["Ctrl S", "저장"]],
 };
 const EN = {
   lead: "Your agent picked these. Move one and the picture follows.",
-  views: { now: "Off", photo: "Original", side: "Saved", wipe: "Overlay" }, view: "Compare", cams: { video: "Camera view", free: "Free view" }, camTip: { video: "Exactly as in the video (0)", free: "Walk around in the scene (0)" }, modes: { ascii: "ASCII", solid: "3D" },
+  views: { now: "Off", photo: "Original", side: "Saved", wipe: "Overlay" }, view: "Compare", cams: { video: "Video", free: "Look around" }, camTip: { video: "Exactly as in the video (0)", free: "Walk around in the scene (0)" }, modes: { ascii: "ASCII", solid: "3D" },
   now: "Current", saved: "Saved", photo: "Original photo",
   undoAll: "Reset all", undo: "Undo", redo: "Redo", undoOne: "Back to the saved value", save: "Save", saving: "Saving…", nothing: "Nothing changed",
   count: n => `${n} unsaved ${n === 1 ? "change" : "changes"}`, fit: "Fit", zoomIn: "Zoom in", zoomOut: "Zoom out", real: "Show at actual size",
@@ -97,7 +97,7 @@ const EN = {
   makeTime: t => `This takes ${t}, going by the last frames drawn. You can keep using the studio meanwhile, but it may be slower.`, makeUnknown: "The time cannot be told yet. It usually takes from tens of minutes to a few hours.", makeQuick: "Only the look of the characters changed, so the scene is not drawn again. This takes a few minutes.",
   makeDirty: "Unsaved changes are not part of the video.", makeOpen: n => `${n} ${n === 1 ? "request" : "requests"} you have not applied will not be part of it.`, makeFresh: f => `There is a video of the scene as it is now: ${f}`, makeWaits: "Handed to your agent. It starts soon.", makeBusy: "Your agent is getting the video ready.",
   makeAt: (a, b) => `${a} of ${b} frames drawn.`, makeLeft: t => `Time left: ${t}.`, makeLast: "Turning the frames into characters and a video.", makeStopped: "The last video stopped on the way. Please look in Claude Code.", makeDone: f => `The video is ready: ${f}`,
-  redrawing: "drawing again", way: "Camera path", wayLead: "Drag a point to change the path. Select one and use its blue arrow for the height.", wayHint: "Select a point on the path. The camera view of that moment is at the bottom left.", wayPoint: (n, t) => `Point ${n}, ${t}`,
+  redrawing: "drawing again", photoTip: "Beside the original photo (2)", photoTag: "Original photo", way: "Camera path", wayLead: "Drag a point to change the path. Select one and use its blue arrow for the height.", wayHint: "Select a point on the path. The camera view of that moment is at the bottom left.", wayPoint: (n, t) => `Point ${n}, ${t}`,
   wayZoom: "Zoom", wayAdd: "Add point", wayDrop: "Delete", wayCalm: "Reset", ways: "Path history", wayFirst: "First path", wayNow: "Editing", waySaved: t => `Saved ${t}`, wayOther: "Path saved now", wayInUse: "in use", wayUse: "Use this path", wayGuest: n => `Showing “${n}”. Nothing is changed yet.`, wayAim: "Looks here", wayPeek: "Camera view", wayBig: "Show the video picture large, in ASCII", wayMoved: n => n ? `${n} ${n === 1 ? "point" : "points"} changed` : "back to the first path", wayNone: "The way of the camera could not be read in time, so it cannot be changed here.",
   wayPlay: "Preview", wayBack: "Back to editing",
   foundAsks: ["Request review", "Waiting for the review…", "Reviewing…"], chatHead: n => `${n} ${n === 1 ? "request" : "requests"}`, picking: "Select", pickEnd: "Done", fold: "Collapse", request: n => `Request ${n}`, keysHead: "Shortcuts", dismiss: "Close this note", foundWaits: "You asked for a review. The AI starts soon.", foundQueue: "The review starts when the present request is done.", foundDirty: "Unsaved changes are not part of the review.",
@@ -110,8 +110,8 @@ const EN = {
   "no-passes": "There are no test frames yet.", "bad-photo": "The photo cannot be opened: ", manifest: "studio.json could not be read, showing the previous state: ",
   token: "Could not connect to the studio. Reload this window.", offline: "The studio is not running. Start it again and carry on in this window; your values are still here.", other: "Something went wrong: ",
   time: "Time", sec: " s", divider: "Comparison edge",
-  keys: [["Wheel", "zoom"], ["Drag", "move"], ["1–4", "compare"], [", .", "previous, next moment"], ["Ctrl Z", "undo"], ["0", "camera or free view"], ["Z", "ASCII or 3D"], ["B", "select area"], ["Ctrl S", "save"]],
-  lookKeys: [["Drag", "orbit"], ["Right drag", "move"], ["Wheel", "zoom"], ["Alt drag", "turn"], ["W A S D", "walk"], ["1–6", "sides"], ["F", "selection, or everything"], ["0", "camera or free view"], ["Z", "ASCII or 3D"], ["B", "select area"], ["Ctrl S", "save"]],
+  keys: [["Wheel", "zoom"], ["Drag", "move"], ["1–4", "compare"], [", .", "previous, next moment"], ["Ctrl Z", "undo"], ["0", "video or look around"], ["Z", "ASCII or 3D"], ["B", "select area"], ["Ctrl S", "save"]],
+  lookKeys: [["Drag", "orbit"], ["Right drag", "move"], ["Wheel", "zoom"], ["Alt drag", "turn"], ["W A S D", "walk"], ["1–6", "sides"], ["F", "selection, or everything"], ["0", "video or look around"], ["Z", "ASCII or 3D"], ["B", "select area"], ["Ctrl S", "save"]],
 };
 const ko = navigator.language.startsWith("ko"), T = ko ? KO : EN;
 document.documentElement.lang = ko ? "ko" : "en";
@@ -209,7 +209,7 @@ const rows = () => { $("knobs").replaceChildren(...state.knobs.map(knob)); butto
 
 function buttons() {
   const diff = open().filter(k => !same(k)), path = bent(), n = diff.length + path;
-  $("undo").disabled = !past.length; $("redo").disabled = !future.length;
+  $("undo").disabled = !past.length; $("redo").disabled = !future.length; $("undo").hidden = $("redo").hidden = !past.length && !future.length; bar();
   $("diff").hidden = !n;
   $("count").textContent = T.count(n);
   $("list").replaceChildren(...diff.flatMap(k => [make("dt", "", k.label), told(k, "old", k.value), told(k, "now", values[k.id])]), ...(path ? [make("dt", "", T.way), make("dd"), make("dd", "now", T.wayMoved(way.differ(values["@camera"], state.camera)))] : []));
@@ -295,6 +295,7 @@ function knob(k) {
 
 function put(name, blob) {
   if (url[name]) URL.revokeObjectURL(url[name]);
+  if (name === "now" && blob) createImageBitmap(blob).then(b => { $("glow").getContext("2d").drawImage(b, 0, 0, 24, 15); b.close(); }).catch(() => {});      // its light on the wall behind it
   url[name] = blob ? URL.createObjectURL(blob) : "";
   return Promise.all([...document.querySelectorAll(`img[data-pic=${name}]`)].map(i => {
     if (!blob) { i.removeAttribute("src"); return null; }
@@ -330,10 +331,10 @@ async function draw() {
   busy = false;
 }
 
-function late(name, why) {                                      // the picture still shows another moment: say so
+function late(name, why) { if (name === "now") $("panes").classList.toggle("tell", !!why);                                      // the picture still shows another moment: say so
   for (const p of document.querySelectorAll(`img[data-pic=${name}]`)) p.classList.toggle("late", !!why); for (const t of document.querySelectorAll(`[data-of=${name}]`)) t.textContent = T[name] + (why ? ` (${why})` : ""); layout();
 }
-function rough(on) { for (const p of document.querySelectorAll("img[data-pic=now]")) p.classList.remove("late"); for (const t of document.querySelectorAll("[data-of=now]")) t.textContent = T.now + (on ? ` (${T.rough})` : ""); layout(); }
+function rough(on) { $("panes").classList.toggle("tell", on); for (const p of document.querySelectorAll("img[data-pic=now]")) p.classList.remove("late"); for (const t of document.querySelectorAll("[data-of=now]")) t.textContent = T.now + (on ? ` (${T.rough})` : ""); layout(); }
 
 let savedFor = null;
 async function reference() {                                    // the picture to compare with, only when a view shows it
@@ -377,12 +378,12 @@ function viewAs(next) {
     w.addEventListener("keydown", e => { const d = { ArrowLeft: -.02, ArrowRight: .02 }[e.key]; if (d) { e.preventDefault(); cut = Math.min(1, Math.max(0, cut + d)); layout(); } });
     panes[0].append(w);
   }
-  $("panes").replaceChildren(...panes);
+  $("panes").replaceChildren(...panes); $("panes").classList.toggle("one", view === "now"); document.body.classList.toggle("comparing", view !== "now"); bar();
   layout(); reference();
 }
 
 /* every pane shows the same part of the picture; the photo fills the same room. Two pictures stand close together. */
-const EDGE = 14, DOCK = 62;
+const EDGE = 20, DOCK = 20, PHOTO = 168;                       // room for the frame round a picture; the small photo stands beside it when that fits
 function room() { const p = $("panes").firstChild; return [Math.max(40, p.clientWidth - EDGE * 2), Math.max(40, p.clientHeight - EDGE - DOCK)]; }
 const fitScale = () => { const [w, h] = room(); return Math.min(w / state.size[0], h / state.size[1]); };
 const scale = () => zoom || fitScale();
@@ -408,7 +409,8 @@ function layout() {
     const bar = p.querySelector(".wipe");
     if (bar) { const y = Math.max(0, cy - h / 2); bar.style.transform = `translate(${mid - w / 2 + cut * w}px, ${y}px)`; bar.style.height = Math.min(p.clientHeight, cy + h / 2) - y + "px"; }
   }
-  $("real").textContent = Math.round(s * 100) + "%";
+  $("real").textContent = Math.round(s * 100) + "%"; $("port").classList.toggle("zoomed", zoom > 0);
+  $("time").classList.toggle("tight", ($("port").clientWidth - W * fitScale()) / 2 < PHOTO + 36 || innerWidth <= 820);
 }
 function zoomTo(next, px = null, py = null) {                   // keeps the point under the pointer where it is
   const s = scale(), fit = fitScale();
@@ -426,7 +428,7 @@ function zoomTo(next, px = null, py = null) {                   // keeps the poi
 const seconds = f => ((f - 1) / state.fps).toFixed(1) + T.sec;
 function moment(f) { frame = state.moments.reduce((a, b) => Math.abs(b - f) < Math.abs(a - f) ? b : a); clock(frame); }
 function clock(f) {
-  way.panel(); $("scrub").value = f; $("clock").textContent = seconds(f);
+  way.panel(); $("scrub").value = f; $("scrub").style.setProperty("--p", 100 * (f - 1) / Math.max(1, state.frames - 1) + "%"); $("clock").textContent = seconds(f);
   $("scrub").setAttribute("aria-valuetext", seconds(f));
   const all = [...$("film").children], near = all.reduce((a, b) => Math.abs(b.dataset.f - f) < Math.abs(a.dataset.f - f) ? b : a, all[0]);
   for (const b of all) { b.setAttribute("aria-checked", b === near); b.tabIndex = b === near ? 0 : -1; }
@@ -481,18 +483,19 @@ function load(next) {
   facts();
   rows();
   Object.assign($("scrub"), { min: 1, max: state.frames });
-  $("track").hidden = few(); $("play").hidden = !state.live; $("cams").hidden = $("modes").hidden = !state.live;
+  $("track").hidden = few(); $("time").classList.toggle("few", few()); $("play").hidden = !state.live; $("cams").hidden = !state.live;
   const names = Object.keys(T.views).filter(v => v !== "photo" || state.photo);
   $("views").replaceChildren(...names.map(v => { const b = make("button", "", T.views[v]); b.type = "button"; b.dataset.view = v; b.setAttribute("role", "radio"); b.addEventListener("click", () => compare(v)); return b; }));
   const at = frame ?? state.moments[Math.floor(state.moments.length * .7)];
-  savedFor = null; put("photo", null);
+  savedFor = null; if (!state.photo || !before || before.photo !== state.photo) { put("photo", null); $("photo").hidden = true; }
   film(); look.on ? clock(look.when) : moment(at);
   $("boxtool").hidden = !state.live;
   if (look.on) { look.sceneKey = null; look.when = Math.min(look.when, state.frames); fetchSpace().then(() => ascii(0)); }
   if (look.on && !state.live) tab(false);
   if (first) memo.show(); else memo.list(); $("panes").classList.toggle("live", state.live);
-  if (first && state.stale) { api("/api/still", { kind: "thumb", frame }).then(b => { if (b && !shown) { put("now", b); $("panes").classList.add("stale"); for (const t of document.querySelectorAll("[data-of=now]")) t.textContent = `${T.now} (${T.oldPic})`; layout(); } }).catch(() => {}); }
-  viewAs(first ? (state.photo ? "photo" : "now") : names.includes(view) ? view : "now");
+  if (first && state.stale) { api("/api/still", { kind: "thumb", frame }).then(b => { if (b && !shown) { put("now", b); $("panes").classList.add("stale"); for (const t of document.querySelectorAll("[data-of=now]")) t.textContent = `${T.now} (${T.oldPic})`; $("panes").classList.add("tell"); layout(); } }).catch(() => {}); }
+  viewAs(!first && names.includes(view) ? view : "now");
+  if (state.photo && !url.photo) api("/api/still", { kind: "photo" }).then(b => put("photo", b)).then(() => { $("photo").hidden = false; layout(); }).catch(() => {});
   if (!first && before.revision !== state.revision && before.revision.split("/")[0] === state.revision.split("/")[0]) $("after").textContent = T.reloaded;
   if (lost.length) $("after").textContent += " " + T.dropped + lost.join(", ");
   draw();
@@ -598,5 +601,6 @@ addEventListener("pointerdown", e => { if (!e.target.closest("#keys, #help")) he
 tip("lead", T.lead);
 for (const [id, t] of [["reset", T.undoAll], ["restyle", T.restyle], ["fit", T.fit]]) $(id).textContent = t;
 for (const [id, t] of [["undo", T.undo], ["redo", T.redo], ["in", T.zoomIn], ["out", T.zoomOut]]) { $(id).title = t; $(id).setAttribute("aria-label", t); }
+$("photo").title = T.photoTip; $("phototag").textContent = T.photoTag; $("photo").addEventListener("click", () => compare("photo"));
 $("real").title = T.real; $("scrub").setAttribute("aria-label", T.time); $("film").setAttribute("aria-label", T.time); $("views").setAttribute("aria-label", T.view);
 addEventListener("DOMContentLoaded", () => { keys(); poll(); });

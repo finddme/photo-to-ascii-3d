@@ -82,7 +82,7 @@ const talk = {
     const all = [...n.talk.map(t => ({ kind: t.who, ...t })), ...n.steps.map((s, k) => ({ ...s, kind: "step", k })), ...talk.live(n.id)].map((s, i) => [s, i]).sort((a, b) => a[0].at - b[0].at || a[1] - b[1]).map(x => x[0]), out = []; let work = [], first = true, round = 0;
     const flush = going => { if (!work.length && !going) return; const made = talk.work(work, n, going); work = []; if (going) return out.push(...made); const real = made.filter(e => e.textContent || e.querySelector("img")); if (!real.length) return; const d = make("details", "past"); d.append(make("summary", "", T.didAll(real.length)), ...real); talk.fold(d, n.id + "r" + round); out.push(d); };
     for (const s of all) {
-      if (s.kind === "me") { flush(false); const b = make("div", "mine"); b.append(make("p", "", s.text)); if (first) b.append(make("small", "", T.request(n.id) + ", " + T.sentWith(seconds(n.frame), !!n.box, [...new Set(n.parts)].join(", ")))); first = false; out.push(b); }
+      if (s.kind === "me") { flush(false); const b = make("div", "mine" + (first ? " first" : "")); b.append(make("p", "", s.text)); if (first) b.append(make("small", "", T.request(n.id) + ", " + T.sentWith(seconds(n.frame), !!n.box, [...new Set(n.parts)].join(", ")))); first = false; out.push(b); }
       else if (s.kind === "agent") { flush(false); round++; out.push(make("p", "reply", s.text)); }
       else work.push(s);
     }
@@ -105,6 +105,19 @@ const talk = {
     else if (!memo.live().includes(n)) add(T.removeOne, () => { memo.checked = new Set([n.id]); memo.remove(); });
     return el;
   },
+  /* the result as a picture, cut to where it changed */
+  shot(n) {
+    const box = make("div", "shot"), key = memo.key(n) + n.status, put = got => { if (!got) return box.remove(); const i = make("img"); i.alt = ""; i.src = got.url; i.style.objectPosition = `50% ${got.y}%`; box.replaceChildren(i); };
+    if (talk.shots.has(key)) { const got = talk.shots.get(key); if (got === null) return null; if (got.url) { put(got); return box; } }
+    if (!talk.shots.has(key)) talk.shots.set(key, Promise.all([memo.pic(n, "before"), memo.pic(n, "after")]).then(async ([a, b]) => { const got = b ? { url: b, y: a ? await talk.where(a, b) : 50 } : null; talk.shots.set(key, got); return got; }).catch(() => { talk.shots.set(key, null); return null; }));
+    talk.shots.get(key).then(put); return box;
+  },
+  shots: new Map(),
+  async where(a, b) {                                           // the height of the change, as object-position wants it
+    const read = async u => { const i = new Image(); i.src = u; await i.decode(); const c = make("canvas"); c.width = 40; c.height = 80; const x = c.getContext("2d"); x.drawImage(i, 0, 0, 40, 80); return [x.getImageData(0, 0, 40, 80).data, i.naturalHeight / i.naturalWidth]; };
+    const [[p, tall], [q]] = await Promise.all([read(a), read(b)]); let sum = 0, at = 0; for (let k = 0; k < p.length; k += 4) { const d = (Math.abs(p[k] - q[k]) + Math.abs(p[k + 1] - q[k + 1]) + Math.abs(p[k + 2] - q[k + 2])) ** 2; sum += d; at += d * Math.floor(k / 160); }
+    const seen = .44 / tall; if (!sum || seen >= 1) return 50; return Math.min(100, Math.max(0, ((at / sum + .5) / 80 - seen / 2) / (1 - seen) * 100));
+  },
   short(n) {                                                    // one answer at a time is open; the others wait in two lines
     return n.status === "replied" && n.changed && memo.open !== n.id && memo.items.filter(x => x.status === "replied" && x.changed).length > 1;
   },
@@ -113,8 +126,8 @@ const talk = {
     if (memo.picking) { const c = make("input"); c.type = "checkbox"; c.checked = memo.checked.has(n.id); c.dataset.f = "c"; c.setAttribute("aria-label", T.pickOne(n.id)); c.addEventListener("change", () => { c.checked ? memo.checked.add(n.id) : memo.checked.delete(n.id); memo.asking = false; memo.list(); }); li.classList.add("picks"); li.append(c); }
     li.append(col);
     if (!full) {
-      const b = make("button", "brief"); b.type = "button"; b.dataset.f = "h"; b.setAttribute("aria-expanded", false); b.append(make("span", "mine", n.text), ...(talk.short(n) ? [] : [make("em", "", T.status[n.status])])); b.addEventListener("click", () => memo.pick(n.id)); col.append(b);
-      if (talk.short(n)) { const c = make("div", "card small"), t = make("p", "reply", n.talk.findLast(t => t.who === "agent")?.text || ""); c.append(t, talk.acts(n, true)); col.append(c); } return li;
+      const b = make("button", "brief"); b.type = "button"; b.dataset.f = "h"; b.setAttribute("aria-expanded", false); b.append(make("span", "mine", n.text), ...(talk.short(n) ? [] : [n.changed && talk.shot(n), make("em", "", T.status[n.status])].filter(Boolean))); b.addEventListener("click", () => memo.pick(n.id)); col.append(b);
+      if (talk.short(n)) { const c = make("div", "card small"), t = make("p", "reply", n.talk.findLast(t => t.who === "agent")?.text || ""); c.append(...[memo.info[memo.key(n)] && talk.shot(n), t, talk.acts(n, true)].filter(Boolean)); col.append(c); } return li;
     }
     const body = talk.body(n), reply = body.at(-1)?.classList.contains("reply") ? body.pop() : null, acts = talk.acts(n), i = memo.info[memo.key(n)], pc = v => (v * 100).toFixed(v < .1 ? 1 : 0); col.append(...body);
     if (!chat) { const b = make("button", "", T.fold); b.type = "button"; b.dataset.f = "h"; b.setAttribute("aria-expanded", true); b.addEventListener("click", () => memo.pick(null)); acts.append(b); }
@@ -136,7 +149,7 @@ const talk = {
     if (!state) return;
     found.work(); const box = $("wishscroll"), low = box.scrollHeight - box.scrollTop - box.clientHeight < 60, act = document.activeElement, li0 = act?.closest?.("#wishlist li"), f = li0 && act.dataset.f, id0 = li0?.dataset.id, was = $("wishlist").childElementCount;
     const threads = memo.items.map(n => {
-      const seen = talk.steps.findLast(s => s.note === n.id)?.seq, key = JSON.stringify([n, seen, memo.open === n.id && [memo.step, memo.diff, memo.info[memo.key(n)]], memo.trial === n.id, memo.busy, memo.picking, memo.checked.has(n.id), talk.short(n)]);
+      const seen = talk.steps.findLast(s => s.note === n.id)?.seq, key = JSON.stringify([n, seen, memo.open === n.id && [memo.step, memo.diff, memo.info[memo.key(n)]], memo.trial === n.id, memo.busy, memo.picking, memo.checked.has(n.id), talk.short(n), talk.short(n) && !!memo.info[memo.key(n)]]);
       let k = talk.kept.get(n.id); if (k?.key !== key) { const el = talk.thread(n); el.dataset.id = n.id; k = { key, el }; talk.kept.set(n.id, k); }
       return { at: n.talk.findLast(t => t.who === "me").at, el: k.el };
     });

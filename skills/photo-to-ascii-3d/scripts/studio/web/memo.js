@@ -55,6 +55,7 @@ const memo = {
   /* ---- the side panel ---- */
 
   sides(dirty = $("diff").hidden ? 0 : 1) {
+    document.body.dataset.side = memo.at;
     const ready = memo.live().filter(n => n.status === "replied").length, all = memo.live().length;
     if (!$("sides").firstChild) for (const v of ["wishes", "values", "camera", "found"]) { const b = make("button"); b.type = "button"; b.dataset.side = v; b.setAttribute("role", "radio"); b.addEventListener("click", () => memo.side(v)); $("sides").append(b); }
     for (const b of $("sides").children) {

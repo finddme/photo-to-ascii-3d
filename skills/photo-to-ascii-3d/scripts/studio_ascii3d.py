@@ -616,6 +616,8 @@ class Project:
             p = d / "before-now.jpg"
         if kind == "step" and type(k) is int and k > 0:
             p = d / "steps" / f"{k:03d}.jpg"
+        if kind == "after" and not p.is_file() and p.with_suffix(".png").is_file():      # answers of the first version of the studio
+            return p.with_suffix(".png").read_bytes(), "image/png"
         if not p.is_file():
             raise StudioError("bad-request", "kind")
         return p.read_bytes(), "image/jpeg"

@@ -3,7 +3,7 @@
    once the camera rests, the same view drawn by Blender as characters. Uses the page's state from app.js. */
 
 const look = {
-  on: false, mode: "solid", tool: "orbit", own: true, when: 1, empty: true, playing: false, run: 0, saves: 0,
+  on: false, mode: "solid", liked: "solid", tool: "orbit", own: true, when: 1, empty: true, playing: false, run: 0, saves: 0,
   space: null, shapes: null, sceneKey: null, turn: 0, asked: 0, wish: false, busy: false, soon: 0, held: new Set(), last: "",
 };
 const EYE = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10s3-5 8-5 8 5 8 5-3 5-8 5-8-5-8-5Z"/><circle cx="10" cy="10" r="2.200"/><path class="slash" d="M4 16 16 4"/></svg>';
@@ -62,8 +62,8 @@ function ownCamera() {
   S().tan = c.tan; S().shift = c.shift; look.own = true;
 }
 function crop() {                                               // where the picture of the original camera stands in the view
-  const w = $("gl").clientWidth, h = $("gl").clientHeight, room = Math.min((w - 28) / state.size[0], (h - 76) / state.size[1]);
-  return [(w - state.size[0] * room) / 2, 14 + (h - 76 - state.size[1] * room) / 2, state.size[0] * room, state.size[1] * room];
+  const w = $("gl").clientWidth, h = $("gl").clientHeight, room = Math.min((w - 2 * EDGE) / state.size[0], (h - EDGE - DOCK) / state.size[1]);      // as in the comparison
+  return [(w - state.size[0] * room) / 2, EDGE + (h - EDGE - DOCK - state.size[1] * room) / 2, state.size[0] * room, state.size[1] * room];
 }
 const rect = () => look.own ? crop() : [0, 0, $("gl").clientWidth, $("gl").clientHeight];      // where the picture stands
 function leave() {                                              // from the original camera to a free one, keeping what is seen
@@ -114,9 +114,9 @@ function show3d() {
   const extra = [];
   if (!look.own) {                                               // the original camera, and the way it goes
     const c = way.now(), d = Math.min(s.size * .05, 1.2), at = (x, y) => V.add(c.eye, V.turn(c.quat, [x * d * c.tan * state.size[0] / state.size[1] + 2 * c.shift[0] * c.tan * d, y * d * c.tan + 2 * c.shift[1] * c.tan * d, -d]));
-    const q = [at(-1, -1), at(1, -1), at(1, 1), at(-1, 1)], k = [1, .72, .35, 1], tip = [at(-.35, 1.12), at(.35, 1.12), at(0, 1.6)];
+    const q = [at(-1, -1), at(1, -1), at(1, 1), at(-1, 1)], k = [1, 1, 1, .95], tip = [at(-.35, 1.12), at(.35, 1.12), at(0, 1.6)];
     q.forEach((p, i) => extra.push([c.eye, p, k], [p, q[(i + 1) % 4], k])); tip.forEach((p, i) => extra.push([p, tip[(i + 1) % 3], k]));
-    if (!way.on) way.line().forEach((p, i, all) => i && extra.push([all[i - 1], p, [.7, .73, 1, .9]]));
+    if (!way.on) way.line().forEach((p, i, all) => i && extra.push([all[i - 1], p, [.85, .83, .8, .8]]));
   }
   s.render(extra);
   const f = $("crop"); f.hidden = !look.own;
@@ -244,19 +244,20 @@ async function watch(from = 1, to = 0, guest = null, name = "") {  // through th
 
 function bar() {                                                // the buttons above say what is on the screen
   const free = look.on && !look.own, ascii = !look.on || look.mode === "ascii", set = (box, name, v) => { for (const b of $(box).children) { const on = b.dataset[name] === v; b.setAttribute("aria-checked", on); b.tabIndex = on ? 0 : -1; } };
-  set("cams", "cam", free ? "free" : "video"); set("modes", "mode", ascii ? "ascii" : "solid"); set("views", "view", look.on ? "now" : view); $("views").hidden = $("viewtag").hidden = free || !ascii; $("marks").hidden = !free || !ascii; $("walls").hidden = !free;
-  if (free || !ascii) look.slim = false; $("tree").hidden = !look.on || look.slim;      // the list would push the picture aside
+  set("cams", "cam", free ? "free" : "video"); set("modes", "mode", ascii ? "ascii" : "solid"); set("views", "view", look.on ? "now" : view); $("views").hidden = $("viewtag").hidden = look.on || !state || view === "now" && !dirty(); $("modes").hidden = !look.on; $("marks").hidden = !free || !ascii; $("walls").hidden = !free;
+  if (free || !ascii) look.slim = false; $("space").classList.toggle("slim", look.slim); $("lookdock").hidden = !free; $("tree").hidden = !look.on || look.slim;      // the list would push the picture aside
 }
 async function cam(v) {
-  memo.close(); hint(""); play(false); const ascii = !look.on || look.mode === "ascii";
+  memo.close(); hint(""); play(false);
   if (v === "free") {
     if (way.on) return look.own ? way.back() : undefined;
-    if (!look.on) { await tab(true); if (!S()?.head) return; modeOf(ascii ? "ascii" : "solid"); }
+    if (!look.on) { await tab(true); if (!S()?.head) return; modeOf(look.liked); }
     if (look.own) { free(() => {}); } return;
   }
-  if (!look.on) return; if (ascii && !way.on) return tab(false); home();
+  if (!look.on) return; if (!way.on) return tab(false); home();
 }
 async function mode(v) {
+  if (isFree()) look.liked = v;
   memo.close(); hint(""); play(false);
   if (v === "ascii") return !look.on ? undefined : look.own && !way.on ? tab(false) : modeOf("ascii");
   if (!look.on) await tab(true); if (S()?.head) modeOf("solid");

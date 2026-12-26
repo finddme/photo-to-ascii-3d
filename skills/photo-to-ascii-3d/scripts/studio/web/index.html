@@ -8,8 +8,9 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div id="haze" aria-hidden="true"><canvas id="glow" width="24" height="15"></canvas></div>
 <header id="bar">
-  <div id="name"><h1 id="title"></h1><span id="file"></span></div>
+  <div id="name" class="unseen"><h1 id="title"></h1><span id="file"></span></div>
   <div id="middle">
     <div id="cams" class="choice" role="radiogroup"></div>
     <div id="modes" class="choice" role="radiogroup"></div>
@@ -74,6 +75,7 @@
     </div>
   </div>
   <div id="time">
+    <button id="photo" type="button" hidden><img data-pic="photo" alt="" draggable="false"><span id="phototag"></span></button>
     <button id="play" type="button" class="icon"></button>
     <div id="film" role="radiogroup"></div>
     <div id="track" hidden><input id="scrub" type="range" step="1"><output id="clock"></output></div>
