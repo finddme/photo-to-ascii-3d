@@ -22,7 +22,9 @@ import bmesh
 import bpy
 import numpy as np
 from bpy_extras.object_utils import world_to_camera_view
-from mathutils import Vector
+from mathutils import Quaternion, Vector
+
+import campath
 
 __all__ = ["cli", "new_scene", "mat", "add", "box", "ball", "cyl", "strut", "smooth", "setup_render", "project",
            "render_all", "PhotoCamera", "night_world", "lathe", "set_power", "Switch", "Vector"]
@@ -303,16 +305,68 @@ def setup_render(scene, render, samples=0):
     vl.use_pass_object_index = vl.use_pass_z = vl.use_pass_normal = vl.use_pass_glossy_direct = True
 
 
+class Edited:
+    """The camera path of the studio (RENDER["camera"], see campath.py) on top of the camera that `update` placed.
+    `at` is told the frame before `update` runs; `put` moves the camera, `back` leaves it as `update` had it."""
+
+    def __init__(self):
+        self.edit, self.kept = campath.NONE, None
+
+    def at(self, keys, t, render):
+        self.edit = campath.at(keys or [], t, render["frames"] / render["fps"] if render.get("loop") else 0.0)
+
+    def put(self, cam):
+        if self.edit[:3] == campath.NONE[:3] or self.kept:
+            return
+        d, m = cam.data, cam.matrix_world.copy()
+        held = [c for c in cam.constraints if not c.mute]
+        self.kept = (cam, m, cam.location.copy(), cam.rotation_mode, cam.rotation_euler.copy(), cam.rotation_quaternion.copy(),
+                     tuple(cam.rotation_axis_angle), cam.scale.copy(), d.lens, d.shift_x, d.shift_y, held)
+        size = (d.sensor_height if d.sensor_fit == "VERTICAL" else d.sensor_width) / d.lens
+        eye, quat = campath.moved(m.translation, m.to_quaternion(), (d.shift_x * size, d.shift_y * size, -1.0), self.edit)
+        for c in held:
+            c.mute = True
+        new = Quaternion(quat).to_matrix().to_4x4()
+        new.translation = eye
+        cam.matrix_world = new
+        zoom = self.edit[2]                             # about the middle of the picture, so the shift grows with it
+        d.lens, d.shift_x, d.shift_y = d.lens * zoom, d.shift_x * zoom, d.shift_y * zoom
+
+    def back(self):
+        if not self.kept:
+            return
+        cam, m, loc, mode, euler, quat, axis, scale, lens, sx, sy, held = self.kept
+        self.kept = None
+        cam.matrix_world = m
+        cam.location, cam.rotation_mode, cam.rotation_euler, cam.rotation_quaternion = loc, mode, euler, quat
+        cam.rotation_axis_angle, cam.scale = axis, scale
+        cam.data.lens, cam.data.shift_x, cam.data.shift_y = lens, sx, sy
+        for c in held:
+            c.mute = False
+
+
+edited = Edited()
+
+
 def project(scene, cam, p):
     """World point -> [x, y, depth]; x, y in 0..1 from the top left; depth <= 0 is behind the camera."""
+    here = cam == scene.camera and not edited.kept     # asked from inside `update`: look through the edited camera
+    if here:
+        edited.put(cam)
     v = world_to_camera_view(scene, cam, Vector(p))
+    if here:
+        edited.back()
     return [round(v.x, 5), round(1 - v.y, 5), round(v.z, 4)]
 
 
 def render_all(scene, out, render, update, only=""):
     """Call update(f, t) for every frame, render the wanted ones, and write meta.json.
     update may return a dict (or a function returning one) of screen-space extras for the converter:
-    {"lines": [[[x, y, depth], ...], ...], "<emitter>": {...}}."""
+    {"lines": [[[x, y, depth], ...], ...], "<emitter>": {...}}.
+    render["camera"], written by the studio, moves the camera away from where update put it (campath.py)."""
+    wrong = campath.wrong(render.get("camera") or [], render["frames"] / render["fps"])
+    if wrong:
+        raise ValueError(f"RENDER camera: {wrong}")
     out = Path(out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     total = render["frames"]
@@ -322,12 +376,17 @@ def render_all(scene, out, render, update, only=""):
         frames = [int(v) for v in only.split(",")] if only else list(range(1, total + 1))
     per = {}
     for f in range(1, total + 1):                       # extras are written for all frames (cheap without rendering)
-        info = update(f, (f - 1) / render["fps"])
+        t = (f - 1) / render["fps"]
+        edited.at(render.get("camera"), t, render)
+        info = update(f, t)
+        bpy.context.view_layer.update()
+        edited.put(scene.camera)
         bpy.context.view_layer.update()
         per[f] = (info() if callable(info) else info) or {}
         if f in frames:
             scene.render.filepath = str(out / f"{f:04d}.exr")
             bpy.ops.render.render(write_still=True)
+        edited.back()
     (out / "meta.json").write_text(json.dumps({"render": render, "per_frame": per}))
     print("done", len(frames), "frames ->", out)
 

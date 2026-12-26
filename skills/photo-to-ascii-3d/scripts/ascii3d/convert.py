@@ -334,6 +334,11 @@ class Converter:
         small = im.resize((self.w // k, self.h // k), Image.BILINEAR).filter(ImageFilter.GaussianBlur(radius))
         return np.asarray(small.resize((self.w, self.h), Image.BILINEAR), np.float32) / 255
 
+    def finish(self, img):
+        """Bloom, then 8 bits: the last step of every frame."""
+        img = img + 0.7 * self.blur(img, 4, 1.4) + 0.45 * self.blur(img, 8, 3.0)
+        return (np.clip(img, 0, 1) * 255).astype(np.uint8)
+
 
 def load(path):
     out = {}
@@ -372,8 +377,7 @@ def main():
         trail = art if only else np.maximum(trail * cv.c["trail"], art)
         if not only and n < len(warm):
             continue
-        img = trail + 0.7 * cv.blur(trail, 4, 1.4) + 0.45 * cv.blur(trail, 8, 3.0)
-        Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8)).save(dst / f"{f:04d}.png")
+        Image.fromarray(cv.finish(trail)).save(dst / f"{f:04d}.png")
     print("done ->", dst)
 
 

@@ -9,6 +9,16 @@
     run.py previz SCENE.py --out DIR [--step 4] [--samples 4]
                                                       rough preview: every 4th frame, few samples -> DIR/previz/<scene>.mp4
     run.py render SCENE.py --out DIR                  all frames -> ASCII -> DIR/<scene>.mp4
+    run.py restyle SCENE.py --out DIR [--force]       DIR/<scene>.mp4 again from the passes of the last render, with
+                                                      the converter values now in the scene (no Blender)
+    run.py studio studio.json [--port 8765] [--host 127.0.0.1] [--no-open]
+                                                      turn the values listed in studio.json in the browser, on rendered frames
+    run.py studio-wait studio.json [--limit SECONDS]  ends when the user saved values or sent a request, and prints it
+    run.py studio-step studio.json ID "TEXT"          one line on the page: what you are doing about request ID
+    run.py studio-look studio.json ID ["TEXT"] [--frames 60,180]
+                                                      your draft for request ID from where it was made; the page shows it as a step
+    run.py studio-review studio.json FILE             show what you found after a save, with suggestions the user can try
+    run.py studio-reply studio.json ID "TEXT"         answer request ID: the studio shows before and after
     run.py clean DIR                                  delete render passes and frames, test and previz folders (keeps the mp4)
 
 Environment: --venv DIR (any position) or ASCII3D_VENV, default <skill>/.venv. Blender: ASCII3D_BLENDER,
@@ -159,6 +169,52 @@ def opt(argv, name, default=None):
     return default
 
 
+def scene_stamp(scene):
+    """Fingerprint of the scene code, taken before a render starts; stored with its passes for `restyle`."""
+    from ascii3d.knobs import fingerprint
+    try:
+        return fingerprint(scene.read_text(encoding="utf-8")) + "\n"
+    except (OSError, SyntaxError, ValueError):
+        return ""                                       # Blender reports what is wrong with the scene
+
+
+def restyle(venv, scene, out, force):
+    import json
+    from ascii3d import knobs
+    from studio import patch, session
+    passes, mp4 = out / "passes", out / f"{scene.stem}.mp4"
+    if not (passes / "meta.json").is_file():
+        fail(f"no finished render in {passes}: run `run.py render` (restyle reuses its passes)")
+    render = json.loads((passes / "meta.json").read_text())["render"]
+    missing = [f for f in range(1, render["frames"] + 1) if not (passes / f"{f:04d}.exr").is_file()]
+    if missing:
+        fail(f"{len(missing)} of {render['frames']} frames are missing in {passes}: run `run.py render`")
+    src = scene.read_text(encoding="utf-8")
+    try:
+        made = (passes / "scene.sha256").read_text().split()
+    except OSError:
+        made = []
+    now = knobs.fingerprint(src).split()
+    if made[:1] != now[:1]:                             # older passes, or another Python version wrote the stamp
+        if not force:
+            fail("cannot tell whether the scene changed since these passes were rendered. If it did not, add --force.")
+    elif made != now:
+        fail("the scene itself changed since these passes were rendered (not only converter values): run `run.py render`")
+    for key in sorted(knobs.INSTANT):
+        try:
+            written = patch.read(src, f"RENDER.{key}")
+        except patch.PatchError:
+            continue
+        if written is not None and written != render.get(key):
+            fail(f"RENDER.{key} is {written} in {scene.name} but {render.get(key)} in {passes / 'meta.json'}. "
+                 "Set it in the studio (it writes both), or render again.")
+    if mp4.is_file():
+        print("previous video kept:", session.keep(out, mp4))
+    shutil.rmtree(out / "frames", ignore_errors=True)
+    tool(venv, "convert", ["--passes", str(passes), "--out", str(out / "frames")])
+    tool(venv, "video", [str(out / "frames"), "--out", str(mp4), "--fps", str(render["fps"])])
+
+
 def main():
     argv = sys.argv[1:]
     venv = venv_dir(argv)
@@ -170,6 +226,44 @@ def main():
         setup(venv)
     elif cmd in ("grid", "palette", "sheet", "video", "convert"):
         tool(venv, cmd, rest)
+    elif cmd == "studio":
+        cmdline = [venv_python(venv), "-m", "studio_ascii3d", *rest, "--run-py", str(Path(__file__).resolve()), "--venv", str(venv),
+                   "--blender", find_blender(venv, required=False) or ""]
+        os.environ["PYTHONPATH"] = str(SCRIPTS)
+        if os.name == "posix":                          # become the server, so stopping this process id stops it
+            sys.stdout.flush()
+            os.execv(cmdline[0], cmdline)
+        raise SystemExit(subprocess.run(cmdline).returncode)
+    elif cmd == "studio-look":
+        frames = opt(rest, "--frames", "")
+        if len(rest) not in (2, 3) or not rest[1].isdigit() or frames and not all(f.isdigit() for f in frames.split(",")):
+            fail('usage: run.py studio-look studio.json ID ["what you are doing"] [--frames 60,180]')
+        tool_env = dict(os.environ, PYTHONPATH=str(SCRIPTS))
+        raise SystemExit(subprocess.run([venv_python(venv), "-m", "studio_ascii3d", "look", rest[0], rest[1], find_blender(venv), "".join(rest[2:]), frames], env=tool_env).returncode)
+    elif cmd == "studio-review":
+        if len(rest) != 2:
+            fail("usage: run.py studio-review studio.json FILE.json")
+        from studio import review
+        raise SystemExit(review.send(*rest))
+    elif cmd in ("studio-wait", "studio-step", "studio-reply"):        # files only: no Blender, no packages, also from outside a container
+        from studio import notes
+        if cmd == "studio-wait":
+            limit = opt(rest, "--limit", "")
+            if len(rest) != 1:
+                fail("usage: run.py studio-wait studio.json [--limit SECONDS]")
+            raise SystemExit(notes.wait(rest[0], float(limit) if limit else None))
+        if len(rest) != 3 or not rest[1].isdigit():
+            fail(f'usage: run.py {cmd} studio.json ID "' + ("what you are doing" if cmd == "studio-step" else "what you changed") + '"')
+        if cmd == "studio-step":
+            raise SystemExit(notes.step(rest[0], int(rest[1]), rest[2]))
+        raise SystemExit(notes.reply(rest[0], int(rest[1]), rest[2]))
+    elif cmd == "restyle":
+        out = Path(opt(rest, "--out")).resolve()
+        force = "--force" in rest
+        rest = [x for x in rest if x != "--force"]
+        if len(rest) != 1:
+            fail("usage: run.py restyle SCENE.py --out DIR [--force]")
+        restyle(venv, Path(rest[0]).resolve(), out, force)
     elif cmd in ("check", "test", "previz", "render"):
         out = Path(opt(rest, "--out")).resolve()
         photo = opt(rest, "--photo", "") if cmd == "check" else ""
@@ -192,10 +286,13 @@ def main():
                 tool(venv, "sheet", ["--compare", photo, str(out / "check.png"), "--out", str(out / "compare.png")])
         elif cmd == "test":
             shutil.rmtree(out / "test", ignore_errors=True)
+            stamp = scene_stamp(scene)
             run_blender(venv, scene, ["--out", str(out / "test" / "passes"), "--only", frames])
+            (out / "test" / "passes" / "scene.sha256").write_text(stamp)
             tool(venv, "convert", ["--passes", str(out / "test" / "passes"), "--out", str(out / "test" / "frames"), "--only", frames])
             tool(venv, "sheet", [str(out / "test" / "frames"), "--out", str(out / "test" / "sheet.png")])
             tool(venv, "sheet", ["--passes", str(out / "test" / "passes"), "--out", str(out / "test" / "color.png")])
+            (out / "test" / "ready").touch()             # an open studio reads the new frames now
         elif cmd == "previz":                           # motion and timing check before the full render
             import json
             pv = out / "previz"
@@ -213,7 +310,9 @@ def main():
         else:
             for d in ("passes", "frames"):
                 shutil.rmtree(out / d, ignore_errors=True)
+            stamp = scene_stamp(scene)
             run_blender(venv, scene, ["--out", str(out / "passes")])
+            (out / "passes" / "scene.sha256").write_text(stamp)
             tool(venv, "convert", ["--passes", str(out / "passes"), "--out", str(out / "frames")])
             import json
             fps = json.loads((out / "passes" / "meta.json").read_text())["render"]["fps"]

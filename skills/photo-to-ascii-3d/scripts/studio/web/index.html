@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="studio-token" content="{{token}}">
+<title>Studio</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="bar">
+  <div id="name"><h1 id="title"></h1><span id="file"></span></div>
+  <div id="middle">
+    <div id="tabs" class="choice" role="radiogroup"></div>
+    <div id="views" class="choice" role="radiogroup"></div>
+    <div id="modes" class="choice" role="radiogroup" hidden></div>
+  </div>
+  <div id="history">
+    <button id="undo" type="button" class="icon"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4 4 7.5 7.5 11M4.5 7.5H12a4 4 0 0 1 0 8H8"/></svg></button>
+    <button id="redo" type="button" class="icon"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.500 4 16 7.500 12.500 11M15.500 7.500H8a4 4 0 0 0 0 8h4"/></svg></button>
+  </div>
+</header>
+
+<nav id="tree" hidden>
+  <div id="treetop"><h2 id="treehead"></h2><button id="unhide" type="button" class="link" hidden></button></div>
+  <ul id="parts"></ul>
+</nav>
+
+<main>
+  <div id="port">
+    <div id="panes"></div>
+    <div id="space" tabindex="-1" hidden>
+      <canvas id="gl"></canvas>
+      <div id="crop" hidden></div>
+      <img id="ascii" alt="" draggable="false">
+      <div id="frame" hidden></div>
+      <p id="sharp" hidden></p>
+      <div id="trial" hidden><span id="trialtext"></span><button id="trialend" type="button" class="link"></button></div>
+      <button id="peek" type="button" hidden><span id="peektag"></span></button>
+      <svg id="wayart" hidden><path id="waywas"/><path id="wayedge"/><path id="waynow"/><line id="waysight" hidden/>
+        <g id="wayaim" hidden><circle class="hit" r="16"/><path d="M0-8 8 0 0 8-8 0Z"/><rect id="wayaimback" x="13" y="-11" height="22" rx="6"/><text x="20" dy=".35em" id="wayaimtag"></text></g>
+        <g id="wayhand" hidden><g class="x"><line class="hit"/><line/><polygon/></g><g class="y"><line class="hit"/><line/><polygon/></g><g class="z"><line class="hit"/><line/><polygon/></g></g>
+        <g id="waypts"></g></svg>
+      <svg id="gizmo" viewBox="-46 -46 92 92" aria-hidden="true"></svg>
+      <div id="lookdock" class="dock">
+        <div id="toolset"></div>
+        <button id="boxtool" type="button" data-tool="box"></button>
+        <button id="waytool" type="button" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 15.500C5 6 9 16 11.500 9.500S15 4.500 15.800 4.700"/><circle cx="3.200" cy="15.800" r="1.700"/><circle cx="16.500" cy="4.500" r="1.700"/></svg></button>
+        <i></i>
+        <button id="home" type="button" class="icon"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.500 6.500h9.500v8H2.500ZM12 9.200l5.500-2.700v8L12 11.800"/></svg></button>
+        <button id="focus" type="button" class="icon"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4M7.500 10h5M10 7.500v5"/></svg></button>
+        <button id="walls" type="button" class="icon" aria-pressed="true"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6.500 10 3l7 3.500v7L10 17l-7-3.500Z" stroke-dasharray="2.200 2.200"/><path d="M7.500 10a2.500 2.500 0 1 0 5 0 2.500 2.500 0 0 0-5 0Z"/></svg></button>
+        <button id="marks" type="button" class="icon" aria-pressed="true" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.500 3.500h13v13h-13ZM8 3.500v13M12.500 3.500v13M3.500 8h13M3.500 12.500h13"/></svg></button>
+      </div>
+      <div id="cover" hidden><p id="covertext" role="status"></p><button id="retry" type="button" hidden></button></div>
+    </div>
+    <div id="review" hidden>
+      <figure><img id="was" alt="" draggable="false"><figcaption id="wastag" class="tag"></figcaption></figure>
+      <figure><img id="is" alt="" draggable="false"><figcaption id="istag" class="tag new"></figcaption><p id="wait" role="status"></p></figure>
+      <button id="reviewend" type="button" class="icon"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15"/></svg></button>
+    </div>
+    <p id="notice" role="status" hidden></p>
+    <div id="dock" class="dock">
+      <button id="out" type="button" class="icon"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10h10"/></svg></button>
+      <button id="real" type="button"></button>
+      <button id="in" type="button" class="icon"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10h10M10 5v10"/></svg></button>
+      <button id="fit" type="button"></button>
+      <i></i>
+      <button id="mend" type="button"></button>
+    </div>
+  </div>
+  <div id="time">
+    <div id="film" role="radiogroup"></div>
+    <div id="track" hidden><button id="play" type="button" class="icon"></button><input id="scrub" type="range" step="1"><output id="clock"></output></div>
+  </div>
+</main>
+
+<aside>
+  <div id="sides" class="choice" role="radiogroup"></div>
+  <section id="values">
+    <div id="way" hidden>
+      <div id="waytop"><h2 id="wayhead"></h2><button id="wayend" type="button" class="link"></button></div>
+      <button id="wayplay" type="button"></button>
+      <p id="waylead"></p>
+      <p id="wayhint"></p>
+      <div id="waypoint" hidden>
+        <h3 id="wayname"></h3>
+        <label><span id="wayzoomtag"></span><input id="wayzoom" type="range" min="-1" max="1" step="any"><output id="wayzoomed"></output></label>
+        <div class="acts"><button id="waycalm" type="button"></button><button id="waydrop" type="button"></button></div>
+      </div>
+      <div class="acts"><button id="wayadd" type="button"></button><button id="wayreset" type="button"></button></div>
+    </div>
+    <p id="lead"></p>
+    <div id="knobs"></div>
+    <footer>
+      <div id="diff" hidden>
+        <div id="difftop"><span id="count"></span><button id="reset" type="button" class="link"></button></div>
+        <dl id="list"></dl>
+      </div>
+      <button id="restyle" type="button" hidden></button>
+      <button id="save" type="button" class="main"></button>
+    </footer>
+  </section>
+  <section id="wishes" hidden>
+    <div id="memo" hidden>
+      <h2 id="memohead"></h2>
+      <p id="memolead"></p>
+      <ul id="memoparts"></ul>
+      <textarea id="memotext" rows="3" maxlength="4000"></textarea>
+      <div class="acts"><button id="memosend" type="button" class="go"></button><button id="memodrop" type="button"></button></div>
+    </div>
+    <div id="wishscroll">
+      <p id="wishhint"></p>
+      <ol id="wishlist"></ol>
+      <details id="wishdone" hidden><summary></summary><ol></ol></details>
+    </div>
+    <div id="wishbar" hidden><button id="wishall" type="button" class="link"></button><button id="wishapply" type="button" class="go"></button></div>
+  </section>
+  <section id="found" hidden>
+    <p id="foundlead"></p>
+    <p id="foundtext"></p>
+    <ol id="founditems"></ol>
+    <h2 id="foundhead"></h2>
+    <ol id="foundtips"></ol>
+  </section>
+  <section id="picked" hidden>
+    <h2 id="pickname"></h2>
+    <p id="pickinfo"></p>
+    <code id="pickcode"></code>
+    <div><button id="pickmend" type="button" class="go"></button><button id="pickfocus" type="button"></button><button id="pickhide" type="button"></button></div>
+  </section>
+  <p id="after" role="status"></p>
+</aside>
+
+<div id="status"><span id="facts"></span><span id="keys"></span></div>
+<script src="space.js"></script>
+<script src="app.js"></script>
+<script src="way.js"></script>
+<script src="look.js"></script>
+<script src="memo.js"></script>
+<script src="review.js"></script>
+</body>
+</html>

@@ -181,7 +181,40 @@ docker run --rm -u "$(id -u):$(id -g)" -v <repo>:/skill -v "$PWD":/work -w /work
 | `convert --passes DIR --out DIR` | passes → character frames (rerun after changing `meta.json`) |
 | `video FRAMES --out FILE.mp4 --fps N` | frames → mp4 |
 | `sheet FRAMES --out FILE` | contact sheet of frames (`--passes DIR` for Blender's color) |
+| `studio studio.json [--port 8765]` | the studio page (below), on this machine only |
+| `studio-wait studio.json` | for Claude: ends when you saved values or sent a request, and prints it |
+| `studio-step studio.json ID "TEXT"` | for Claude: says on the page what it is doing |
+| `studio-look studio.json ID` | for Claude: a picture of its draft, from where the request was made; also shown on the page |
+| `studio-review studio.json FILE` | for Claude: shows what it found after a save, with suggestions you can try |
+| `studio-reply studio.json ID "TEXT"` | for Claude: answers a request; the page shows before and after |
+| `restyle SCENE.py --out DIR` | the mp4 again from the last full render's passes after converter values changed (no Blender) |
 | `clean DIR` | delete passes, frames, `test/` and `previz/` |
+
+## The studio
+
+Ask Claude to "open the studio" once there are test frames. It looks at them,
+picks three to six values that would help most, and opens a page on your
+machine (`http://127.0.0.1:8765`):
+
+- **Tune:** turn the values with the picture beside the photo or the saved
+  version. *Save* changes only those numbers in `scene.py`.
+- **Look around:** go round the scene from any side and at any moment, as solid
+  shapes drawn by the browser, or as characters, drawn by Blender once the
+  camera rests.
+- **Camera path:** see the way the camera goes as a line, drag its points and
+  what it looks at, and zoom, with the video picture beside it. Only the piece
+  up to the neighbouring points bends; the full render follows the same path.
+  *Play as in the video* shows it through the video's camera, before or after saving.
+- **Review:** after a save Claude looks at the scene and lists what it saw. Click
+  a time to play that part, try a suggestion with one click, then save it or undo it.
+- **Pick an area:** draw a box, say what should change, and send it; send as
+  many as you like. Claude works on a copy for each one, and the page shows
+  what it is doing, with pictures on the way. Compare before and after, walk
+  round in the draft, and apply only the ones you want: 1 and 4 of five, say.
+  An applied one can be taken out again later without touching the others.
+
+The page talks only to a server on your own machine. The final video changes
+after the next full render (or `restyle`, for converter values).
 
 ## License
 

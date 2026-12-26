@@ -1,0 +1,319 @@
+"""Comments from the page to the agent and back. Everything is files under out/studio, so the studio may run in a
+container and the agent outside it. Every file has one writer, so nothing has to be locked:
+
+    session.json          events, in order (studio)          read.json    how many of them the agent has seen (wait)
+    open.json             touched while the studio runs      listening    touched while the agent waits
+    notes/0001/note.json  one comment, with the pictures and was/, the code it starts from (studio)
+              /draft/     a copy of the code for this comment alone: the agent edits here, never the scene itself
+              /steps.json what the agent is doing, with pictures in steps/ (step, look)
+              /reply.json what the agent did (reply)         /verdict.json   what the user made of it (studio)
+
+Any number of comments can be open. The scene changes only when the user applies one: then the difference between
+was/ and draft/ is laid over the code as it is by then (merge.py), so 1 and 4 can go in and 2, 3 and 5 stay out.
+When two of them changed the same lines, the later one goes back to the agent on top of the new code (redo.json).
+"""
+import ast
+import hashlib
+import json
+import os
+import shutil
+import sys
+import time
+from pathlib import Path
+
+from studio import manifest, session
+
+BEAT, GONE = 2, 15                                      # seconds between signs of life, and when they count as missing
+MAX_OPEN, SHOWN = 20, 30                                # comments open at once; closed ones the page still lists
+WORDS = {"applied", "declined", "withdrawn", "closed"}  # how a comment ends. An applied one can later be `undone`
+
+
+class NoteError(Exception):
+    def __init__(self, code, detail=""):
+        super().__init__(f"{code}: {detail}" if detail else code)
+        self.code, self.detail = code, detail
+
+
+def _read(path, default=None):
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return default
+
+
+def _write(path, data):
+    session.write_atomic(path, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
+
+
+def _now():
+    return time.strftime("%Y-%m-%dT%H:%M:%S")
+
+
+def _alive(path, now=None):
+    try:
+        return (now or time.time()) - Path(path).stat().st_mtime < GONE
+    except OSError:
+        return False
+
+
+def _beat(path):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.touch()
+
+
+# ---------------------------------------------------------------- where things are
+
+def folder(out, n):
+    return Path(out) / "studio" / "notes" / f"{n:04d}"
+
+
+def kept(root, p):
+    """Name of a file's copy in was/ and draft/: its way from the folder of studio.json, so two files of one name stay apart."""
+    return str(Path(p).relative_to(root)).replace(os.sep, "__")
+
+
+def numbers(out):
+    d = Path(out) / "studio" / "notes"
+    return sorted(int(p.name) for p in d.glob("[0-9]*") if p.name.isdigit() and (p / "note.json").is_file()) if d.is_dir() else []
+
+
+def stamp(d):
+    """Changes whenever the draft does."""
+    h = hashlib.sha256()
+    for p in sorted((d / "draft").glob("*")):
+        h.update(p.name.encode() + b"\0" + p.read_bytes() + b"\0")
+    return h.hexdigest()[:16]
+
+
+def differs(d):
+    return any(p.read_bytes() != (d / "was" / p.name).read_bytes() for p in (d / "draft").glob("*") if (d / "was" / p.name).is_file())
+
+
+# ---------------------------------------------------------------- the studio's side
+
+_notes = {}                                             # note.json is long and never changes: read once
+
+
+def _note(d):
+    p = d / "note.json"
+    try:
+        key = (str(p), p.stat().st_mtime_ns)
+    except OSError:
+        return None
+    if key not in _notes:
+        _notes[key] = _read(p)
+    return _notes[key]
+
+
+def summary(out, n, seen=None):
+    """What the page shows of one comment. status: sent, read, working, replied, or how it ended."""
+    d = folder(out, n)
+    note = _note(d)
+    if note is None:
+        return None
+    if seen is None:
+        seen = (_read(Path(out) / "studio" / "read.json") or {}).get("events", 0)
+    end, reply, redo, steps = (_read(d / f"{x}.json") for x in ("verdict", "reply", "redo", "steps"))
+    since = (redo or note)["event"]
+    fresh = [s for s in steps or [] if s["event"] == since]
+    status = {"reverted": "declined"}.get(end["verdict"], end["verdict"]) if end else "replied" if reply else "working" if fresh else "read" if since < seen else "sent"
+    return {k: note.get(k) for k in ("id", "text", "frame", "view", "box", "at")} | {
+        "parts": [p["label"] for p in note["parts"]], "status": status, "again": redo and redo["why"],
+        "reply": reply and reply["text"], "changed": bool(reply and reply["changed"]), "replied": reply and reply["at"],
+        "steps": [{"at": s["at"], "text": s["text"], "picture": bool(s.get("picture")), "old": s["event"] != since} for s in steps or []],
+        "undo": status == "applied" and (d / "draft").is_dir(),
+        "apply": status in ("replied", "declined", "undone") and bool(reply and reply["changed"]) and (d / "draft").is_dir()}
+
+
+def listing(out):
+    """Every open comment, and the last closed ones, oldest first."""
+    seen = (_read(Path(out) / "studio" / "read.json") or {}).get("events", 0)
+    got = [s for s in (summary(out, n, seen) for n in numbers(out)) if s]
+    shut = [s["id"] for s in got if s["status"] in WORDS | {"undone"}][:-SHOWN]
+    return [s for s in got if s["id"] not in shut]
+
+
+def create(out, note, root, keep, pictures):
+    """keep: the files a comment may change. pictures: {name: bytes}. The event comes last: it is what wakes the agent."""
+    ids = numbers(out)
+    if sum(s["status"] not in WORDS | {"undone"} for s in listing(out)) >= MAX_OPEN:
+        raise NoteError("too-many-notes", str(MAX_OPEN))
+    n = max(ids, default=0) + 1
+    d = folder(out, n)
+    shutil.rmtree(d, ignore_errors=True)                # a half-written one, without its note.json
+    for sub in ("was", "draft"):
+        (d / sub).mkdir(parents=True)
+        for p in keep:
+            shutil.copy2(p, d / sub / kept(root, p))
+    for name, data in pictures.items():
+        (d / name).write_bytes(data)
+    note = {"id": n, "at": _now(), **note, "pictures": {k: str((d / k).relative_to(out)) for k in pictures if k.endswith(".png")}}
+    note["event"] = session.count(out)
+    _write(d / "note.json", note)
+    session.record(out, {"event": "note", "id": n})
+    return n
+
+
+def may(out, n, verdict):
+    """Whether the comment can end this way now, else NoteError."""
+    s = summary(out, n) if type(n) is int and n > 0 else None
+    ok = {"applied": lambda: s["apply"], "declined": lambda: s["status"] == "replied",
+          "closed": lambda: s["status"] == "replied" and not s["changed"], "withdrawn": lambda: s["status"] in ("sent", "read", "working"),
+          "undone": lambda: s["undo"]}.get(verdict)
+    if not s or not ok or not ok():
+        raise NoteError("note-gone")
+
+
+def judge(out, n, verdict, **more):
+    _write(folder(out, n) / "verdict.json", {"verdict": verdict, "at": _now()})
+    session.record(out, {"event": verdict, "id": n, **more})
+
+
+def redo(out, n, keep, root, why):
+    """Back to the agent: the draft starts again from the code as it is now. The old draft and answer are kept beside it."""
+    d = folder(out, n)
+    k = 1 + sum(1 for _ in d.glob("draft-*"))
+    (d / "draft").rename(d / f"draft-{k}")
+    (d / "reply.json").replace(d / f"reply-{k}.json")
+    (d / "verdict.json").unlink(missing_ok=True)        # it may have been turned down first
+    (d / "draft").mkdir()
+    for p in keep:
+        for sub in ("was", "draft"):
+            shutil.copy2(p, d / sub / kept(root, p))
+    _write(d / "redo.json", {"event": session.count(out), "why": why, "old": f"draft-{k}", "at": _now()})
+    session.record(out, {"event": "overlap", "id": n})
+
+
+def beat(out):
+    _beat(Path(out) / "studio" / "open.json")
+
+
+def gone(out):
+    (Path(out) / "studio" / "open.json").unlink(missing_ok=True)
+
+
+def listening(out):
+    return _alive(Path(out) / "studio" / "listening")
+
+
+# ---------------------------------------------------------------- the agent's side: run.py studio-wait, -step, -look, -reply
+
+THEN = {"note": "Edit only the files in `edit` (a copy for this request). Say what you are doing with run.py studio-step {path} {id} \"...\", look with run.py studio-look {path} {id}, then: run.py studio-reply {path} {id} \"what you changed\"",
+        "save": "The user wrote these values to the code. Keep them. next=render: the scene changed, make test frames again, look at them, and show what you found, with suggestions to try, with run.py studio-review {path} FILE.",
+        "applied": "The user took your change into the scene. When no request is open any more, make test frames again (run.py test, same frames as before).",
+        "declined": "The user did not want this change; the scene never had it. Nothing to undo. If no request is open now and others were applied, make test frames.",
+        "closed": "The user read your answer.", "withdrawn": "The user took the request back: stop working on it.",
+        "undone": "The user took this change out of the scene again. Make test frames again (run.py test).",
+        "overlap": "This change touches the same lines as one the user applied first. `edit` now holds the code with that one in it; your earlier version is in `earlier`. Make the change again there, look, and reply."}
+
+
+def wait(path, limit=None):
+    """Blocks until the user has done something, prints it as JSON and ends. What happened in between is not lost."""
+    path = Path(path).resolve()
+    out = manifest.load(path)["out"]
+    home, start = out / "studio", time.time()
+    seen_open = False
+    while True:
+        _beat(home / "listening")
+        events, seen = session.events(out), (_read(home / "read.json") or {}).get("events", 0)
+        if len(events) > seen:
+            fresh = [_told(out, path, e) for e in events[seen:]]
+            _write(home / "read.json", {"events": len(events)})
+            (home / "listening").unlink(missing_ok=True)
+            print(json.dumps({"studio": "open" if _alive(home / "open.json") else "closed", "events": fresh,
+                              "still_open": [s["id"] for s in listing(out) if s["status"] in ("read", "working")]}, ensure_ascii=False, indent=2))
+            return 0
+        now_open = _alive(home / "open.json")
+        seen_open = seen_open or now_open
+        late = time.time() - start
+        if not now_open and (seen_open or late > 60) or limit is not None and late > limit:
+            (home / "listening").unlink(missing_ok=True)
+            print(json.dumps({"studio": "open" if now_open else "closed", "events": []}))
+            return 0
+        time.sleep(0.5)
+
+
+def _told(out, path, e):
+    e = dict(e, then=THEN.get(e["event"], "").format(path=path.name, id=e.get("id")))
+    if e["event"] in ("note", "overlap"):
+        d = folder(out, e["id"])
+        note = dict(_read(d / "note.json") or {})
+        note.pop("event", None)
+        note["pictures"] = {k: str(out / v) for k, v in note.get("pictures", {}).items()}
+        note.pop("render", None)
+        note.pop("cut_at", None)
+        note["hidden"] = (note.pop("view", None) or {}).get("hidden") or []
+        note["edit"] = {p.name.replace("__", "/"): str(p) for p in sorted((d / "draft").glob("*"))}
+        if e["event"] == "overlap":
+            note["earlier"] = str(d / (_read(d / "redo.json") or {}).get("old", "draft"))
+        if (d / "verdict.json").is_file():
+            e["then"] = "Already withdrawn: nothing to do."
+        e = {"event": e["event"], **note, "then": e["then"]}
+    return e
+
+
+def _open(path, n):
+    """-> (manifest, folder) of a comment the agent may still work on."""
+    path = Path(path).resolve()
+    out = manifest.load(path)["out"]
+    d = folder(out, n)
+    if not (d / "note.json").is_file():
+        raise SystemExit(f"there is no request {n} (the last one is {max(numbers(out), default=0)})")
+    if (d / "verdict.json").is_file():
+        raise SystemExit(f"request {n} is closed: {(_read(d / 'verdict.json') or {}).get('verdict')}")
+    if (d / "reply.json").is_file():
+        raise SystemExit(f"request {n} was answered already; the user is looking at it")
+    return path, d
+
+
+def step(path, n, text, picture=None):
+    """One line for the page about what is being done, with a picture (JPEG bytes) when there is one."""
+    path, d = _open(path, n)
+    if not text.strip():
+        raise SystemExit("say what you are doing, in the user's language")
+    log = _read(d / "steps.json") or []
+    entry = {"at": time.time(), "text": text.strip()[:300], "event": (_read(d / "redo.json") or _read(d / "note.json"))["event"]}
+    if picture:
+        (d / "steps").mkdir(exist_ok=True)
+        entry["picture"] = f"{len(log) + 1:03d}.jpg"
+        (d / "steps" / entry["picture"]).write_bytes(picture)
+    _write(d / "steps.json", [*log, entry])
+    return 0
+
+
+def drafts(path, d):
+    """-> (the checked studio.json of the draft, {name: text}). SystemExit says what is wrong."""
+    texts = {p.name: p.read_text(encoding="utf-8") for p in (d / "draft").glob("*")}
+    try:
+        m = manifest.load(path, texts[path.name])
+        for p in {m["scene"], m["code"]}:
+            ast.parse(texts[kept(path.parent, p)])
+    except KeyError as e:
+        raise SystemExit(f"not sent, fix this first: the draft has no {e}") from e
+    except (manifest.ManifestError, SyntaxError, ValueError) as e:
+        raise SystemExit(f"not sent, fix this first: {e}") from e
+    return m, texts
+
+
+def reply(path, n, text):
+    """The agent is done: the page shows before and after, and the user decides."""
+    path, d = _open(path, n)
+    m, texts = drafts(path, d)
+    if not text.strip():
+        raise SystemExit("say what you changed, in the user's language")
+    now, was = texts[kept(path.parent, m["scene"])], (d / "was" / kept(path.parent, m["scene"])).read_text(encoding="utf-8")
+    lost = [p for p in m["parts"] if p["code"] not in now and p["code"] in was]
+    if lost:                                            # the list on the page would show these under other names
+        raise SystemExit("not sent, fix this first: `parts` of studio.json names code that you changed: "
+                         + "; ".join(f"{p['label']}: {p['code']}" for p in lost) + ". Put the new text there, or drop the entry if the thing is gone.")
+    changed = differs(d)
+    if not changed and any((d / "was" / kept(path.parent, p)).read_bytes() != p.read_bytes() for p in {m["scene"], m["code"], path}) and not session.count_since(m["out"], n):
+        raise SystemExit(f"not sent: the scene itself was edited, not the copy for this request. Put the change into {d / 'draft'} and the scene back as it was.")
+    _write(d / "reply.json", {"text": text.strip(), "changed": changed, "at": _now()})
+    print(f"request {n}: " + ("the studio now shows before and after. " if changed else "sent as an answer (nothing was changed). ")
+          + "Next open request, or wait for the user with: run.py studio-wait " + path.name)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit("use run.py studio-wait, studio-step, studio-look or studio-reply")

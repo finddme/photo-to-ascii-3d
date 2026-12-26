@@ -1,0 +1,218 @@
+# The studio: values, look-around and requests
+
+`run.py studio studio.json` opens a page where the user turns a few values you
+picked, looks round the scene, bends the camera path, and draws a box on a part to tell you what to
+change. You work with files and six commands; the page is for the user.
+
+| Command | What it does |
+|---|---|
+| `run.py studio studio.json` | the server and the page. Run it in the background; it prints the address |
+| `run.py studio-wait studio.json` | ends as soon as the user did something, and prints it as JSON |
+| `run.py studio-step studio.json ID "TEXT"` | one line on the page: what you are doing about request ID |
+| `run.py studio-look studio.json ID ["TEXT"] [--frames 60,180]` | draws your draft for request ID from where it was made, prints the paths (needs Blender). The page shows the picture as a step, with TEXT. `--frames` adds moments of the video |
+| `run.py studio-reply studio.json ID "TEXT"` | your answer to request ID; the page then shows before and after |
+| `run.py studio-review studio.json FILE` | after a save: shows what you found on the page (tab "Review"), with suggestions the user can try with one click |
+| `run.py restyle scene.py --out out` | the mp4 again after converter values changed (needs the passes of a full render) |
+
+The server needs test frames (`run.py test`). In Docker add `--host 0.0.0.0`
+to the server and `-p 127.0.0.1:8765:8765` to `docker run`, never a wider
+address. `studio-wait`, `studio-step`, `studio-review` and `studio-reply` only read and write files, so they
+also work outside the container. Started inside it, they print paths of the
+container (`/work/out/...`): the same files are in the mounted folder.
+
+## 1. Pick the values
+
+1. Put `sheet.png`, `color.png` and the photo next to each other. Write down
+   what disappoints most, in the order a viewer would notice it.
+2. For each point find the one number or colour that changes it. Take 3 to 6.
+   A value whose effect cannot be seen is left out.
+3. Try both ends of each range (`run.py studio` and the page, or change the
+   scene and run `test`). Cut off the part of the range where the picture
+   breaks.
+4. Write `studio.json` next to `scene.py`:
+
+```json
+{
+  "version": 1,
+  "title": "Christmas tree in a hotel lobby",
+  "scene": "scene.py",
+  "out": "out",
+  "photo": "photo/tree.png",
+  "knobs": [
+    { "id": "exposure", "label": "Overall brightness", "why": "The lobby looks darker than the photo",
+      "target": "RENDER.exposure", "min": 1.0, "max": 3.5, "step": 0.05, "invert": true },
+    { "id": "carpet", "type": "color", "label": "Floor colour", "why": "The floor is yellower than in the photo",
+      "target": "CARPET" }
+  ],
+  "parts": [ { "label": "Presents", "code": "(s2, s2, s2)" } ]
+}
+```
+
+- Write `title`, `label`, `why` and the part labels in the user's language.
+  `why` says what you see in the picture, not what the number does.
+- Paths stay inside the folder of `studio.json`. `photo` is optional.
+- `target`, shown at once: `RENDER.` + `exposure` `gamma` `floor` `saturation`
+  `edge_min` `crease_min` `crease` `gap` `gap_rel` `glint_at` `fog` `dust`
+  `reveal` `fade_out`, numbers in `RENDER.emitters.0.…` and `RENDER.lines.…`,
+  and `trail` (after a full render only).
+- `target`, shown after a few seconds because Blender builds the scene again:
+  a constant at the left edge of `scene.py` (`NEEDLE_GLOW`, or a colour
+  `CARPET = (r, g, b)` with `"type": "color"`). It must be written once, as
+  plain numbers. When a good knob is a number buried in a call, give it a name
+  first.
+- `invert` turns the slider round: a higher `exposure` is darker.
+- `parts` names what the page lists (up to 40). `code` is a piece of the line
+  that makes the objects; the first match wins, and entries with the same label
+  become one part. Without it the requests of `scene.py` are the names.
+- When `scene` runs another file that holds the values, add `"code": "that.py"`.
+  Only converter values can be turned then.
+
+A value that cannot be changed safely shows up locked, with the reason.
+
+## 2. Open it and wait
+
+Start the server in the background and give the user the address. Then start
+`studio-wait` in the background as well: when it ends you are called back.
+Start it again after each round, until it says `"studio": "closed"`. If your
+environment does not call you back, run it in the foreground (it simply blocks;
+`--limit 300` ends it after five minutes with no events), or run
+`studio-wait --limit 1` when the user says they are done.
+
+## 3. When it ends
+
+Each event has a `then` line. More than one event can come at once; read all.
+`still_open` lists the requests that wait for you.
+
+**`save`**: the values are in the code already. Never set them back silently.
+Look at the picture with them and say if something new went wrong because of
+them. When only converter values changed, no Blender is needed:
+`run.py convert --passes out/test/passes --out out/look --only FRAME` draws one
+test frame again in about a second. `next` is `none` (the next render has them), `restyle` (the page has a
+button; it can also be your job when the user asks) or `render` (the scene
+changed: run `test` again, then the usual gates).
+
+A change with the id `@camera` is the camera path: the user dragged points of it
+(Look around, "Camera path"). It stands in the code as `RENDER["camera"]`, one
+line per point, and `render_all` lays it over the camera that `update` places:
+`move` is metres added to its place, `aim` metres added to the point it looks at
+(`dist` metres ahead), `zoom` a factor for the lens. A row of zeros keeps the
+original there. After the test frames look at the moments of the moved points and
+between them: does the camera pass through a pillar or a branch, does the subject
+leave the picture, does a surface that carries the photo smear from the new side,
+does the move become too fast (a longer way in the same time)? An event timed to
+the old camera, such as lights that follow it round a tree, keeps its old timing.
+Say what you find, on the page (below). When you change the camera in `update` later, the edit still
+adds to it: read both together, and set `"camera": []` only when the user agrees.
+To move the camera yourself for a request, change `update` or these rows in your copy.
+
+Put what you found on the page with `studio-review`, not only in the chat. Until
+then the page says that you are looking. Write a JSON file anywhere outside `out/studio/`:
+
+```json
+{
+  "text": "The star at the top is cut off from 8 to 11 seconds. The rest holds.",
+  "items": [ { "from": 8, "to": 11, "text": "The camera is so close that the star leaves the picture.", "warn": true } ],
+  "suggest": [ { "label": "Step back a little at 8 to 11 s", "why": "Moves points 5 and 6 away from the tree.",
+                 "from": 6.5, "to": 13, "values": { "@camera": [ { "t": 0, "move": [0, 0, 0], "aim": [0, 0, 0], "zoom": 1, "dist": 7.4 } ] } } ]
+}
+```
+
+- `from` and `to` are seconds; clicking them plays that part. Leave them out for a remark about everything.
+  `warn` marks what you would change. Up to 12 `items` and 5 `suggest`; both may be left out.
+- `values` holds knobs by `id`, and `@camera` with the **whole** path (`[]` is the scene's own). Start from the
+  rows in the code. Trying a suggestion only moves the values on the page; the user saves it or takes it back,
+  and a save comes to you as a `save` event like any other.
+- Suggest only what you have rendered: put the values into a copy of the scene, run `test` there, and look.
+  Offer the way back to the values before the save when the change was large (`before` of the event).
+- When nothing is wrong, send that: `text` alone. A new review replaces the last one.
+
+**`note`**: a request. Several can be open at once, and the user decides about each
+one alone: they may take 1 and 4 and leave 2, 3 and 5. So **every request has its
+own copy of the code**, named in `edit`. Edit only that copy, never `scene.py`
+itself, and put nothing in it that belongs to another request. The studio lays
+the difference over the scene when the user applies it.
+
+| Field | Meaning |
+|---|---|
+| `edit` | your copies of `scene.py` and `studio.json` for this request |
+| `text` | what the user wants. It counts more than the box |
+| `pictures.ascii.png`, `marked.png` | what the user saw, and Blender's colours with the box (white) and the picked objects (orange). Open both, for every request |
+| `parts` | what was picked: how many `objects` `of` how many, how much of the box they fill, `made_by` with the lines that made them (`line: code`, the call itself first, its callers after) and the `centers` of some of them |
+| `also` | what else can be seen in the box but was not picked, in the same form. The text may well mean one of these. `objects` can be too high here: small things of one kind are counted as a whole |
+| `box` | left, top, right, bottom as shares (0 to 1) of the picture; null when the user picked a part without a box |
+| `frame`, `seconds` | the moment |
+| `camera` | `original`: false means the user had walked away from the camera of the video. `eye` and `toward` are where they stood and looked; `place` is the point in the scene, null when nothing was built there |
+| `hidden` | parts the user had switched off in the list; they are still in the scene |
+| `empty` | share of the box where nothing at all was built. Bare floor or wall is something: it gives 0 |
+| `unsaved` | values the user was trying but has not saved; the pictures show them |
+
+1. Open the pictures and the lines. Say to yourself which objects the text
+   means; the box often catches a neighbour as well, and a thing made of several
+   objects (a frame and the light inside it) may be only half picked.
+2. A line inside a loop makes many objects. "This one" or "all of that kind"?
+   The text usually tells. If it does not, answer with a question (below)
+   instead of guessing. To find which turn of the loop made the one that is
+   meant, compare `centers` with the positions the loop computes; print them in a
+   copy of the loop when they come from random numbers.
+3. Change only that. Do not tidy up other code. In a scene that draws random
+   numbers (`rng`), an extra or a missing draw moves everything after it: keep
+   the number of draws the same, or take new ones from a generator of your own.
+4. A box on nothing, or on bare floor or wall, often asks for something new
+   there. Put it at `place`. Build it from kinds of parts the photo shows, with
+   the helpers `scene.py` already has, and say what you assumed.
+5. Tell the user what you are doing: `studio-step` when you start and when you
+   turn to something else, a few words in their language ("Making the star").
+6. `studio-look studio.json ID "TEXT"`, and open the pictures: this is what the
+   user will see, also when they stood somewhere the video never goes. Look at
+   half-done states too when they show something; each picture appears on the
+   page. Add `--frames` with two or three moments to see it in the video. Repeat
+   until it is right. The last frames of a video fade to black: pick others.
+   It prints `pictures`: `now.png` is what the page shows as after,
+   `now-color.png` Blender's own colours (judge a hue there: in characters a
+   bright surface washes out to white, so lower its glow before you change the
+   colour again), `video-0060.png` a moment of the video. `changed_inside` and
+   `changed_outside` are the shares (0 to 1) of characters that changed in and
+   outside what was picked; `in_the_video` is false when the user stood somewhere
+   else than the camera of the video. When `camera.original` is false and the change cannot be
+   seen in the video, say so in the reply.
+7. If a `code` text in `parts` or a knob's constant no longer matches the
+   scene, correct your copy of `studio.json`. New things get a `parts` entry.
+   `studio-reply` refuses to send while a part's `code` is lost.
+8. `studio-reply studio.json ID "TEXT"`: one or two sentences in the user's
+   language, what changed and what you assumed. Look once more before it if you
+   edited after the last look: the page uses that picture.
+9. The next open request (`still_open` in what `studio-wait` printed), oldest
+   first. Then `studio-wait` again. Requests do not touch each other's copies, so
+   independent ones can also be handed to subagents. Two that want different
+   things from the same object: make both, and say in each reply that only one
+   of them can be applied as it is.
+
+Do not run `run.py test` for a request that is not applied: it draws the scene,
+not your copy.
+
+To ask back, or when nothing needs changing, use `studio-reply` with the
+question and leave the copy alone; the page shows it as an answer. The user
+then sends a new request.
+
+| Event | What it means and what to do |
+|---|---|
+| `applied` | the change is in `scene.py` now. Make test frames again, but only once: when no request is open any more (none with you, none waiting for the user), or the user says they are done. `run.py test scene.py --out out --frames 1,60,120`, with the frame numbers that `out/test/frames` has now. Look at `sheet.png` and `color.png`: requests that were fine alone can clash together. The page reads the new frames by itself |
+| `declined` | not wanted; the scene never had it. The user can still apply it later. If it was the last open one and others were applied, the test frames are due now |
+| `undone` | taken out of the scene again. Other applied changes stay. Test frames again, as above |
+| `overlap` | it changes the same lines as one that was applied first, or the two do not run together. `edit` holds the code with the other one in it, `earlier` is the folder with your first version. Make the change again in `edit`, look, and reply |
+| `withdrawn` | stop working on it |
+| `closed` | the user read your answer |
+
+A closed request takes no more replies. If a declined change needs another try and
+the user has not said what was wrong, ask in the chat.
+
+The page shows how much changed outside what the user picked. A light, a
+shadow or a colour that several objects share does that; mention it in the
+reply when you expect it.
+
+## Do not
+
+- start a full render from here without the user's yes (gate B still holds);
+- edit `scene.py` or `studio.json` themselves while the studio is open, except when
+  the user asks for it in the chat: the page refuses to save over a changed file;
+- write into `out/studio/` yourself, except the files named in `edit`.

@@ -47,7 +47,8 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/run.py <command> ...
 ```
 
 Commands: `setup`, `grid`, `palette`, `check`, `test`, `previz`, `render`,
-`convert`, `video`, `sheet`, `clean`.
+`convert`, `video`, `sheet`, `clean`, `studio`, `studio-wait`, `studio-step`, `studio-look`, `studio-review`, `studio-reply`,
+`restyle`.
 Write everything (photo copy, `analysis.md`, `scene.py`, outputs) in the
 user's working directory, one folder per photo, never inside the skill folder.
 
@@ -103,6 +104,13 @@ more than about 20 minutes. Say why you suggest it and the time it takes
 (a tenth of the full render or less: 8 minutes against 102 for a 16-second
 shot); the user decides. For a
 short, simple shot say a previz adds little.
+
+Offer the studio at gate B too, once per project: a page where the user turns
+three to six values you picked, looks round the scene from any side, bends the
+camera path, and draws a box on a part to say what should change. Open it only after a yes, never
+because the skill was loaded. How to pick the values, wait for the user and
+answer comments: [references/studio.md](references/studio.md). Values saved
+there are the user's decision; the full render still needs its own yes.
 
 **Gate P: previz (optional).** Show `previz/<name>.mp4` (and a contact
 sheet of it, since you cannot watch it yourself). Say what it is for: camera
