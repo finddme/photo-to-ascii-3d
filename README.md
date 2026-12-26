@@ -212,7 +212,7 @@ narrower by its edge, are four tabs:
   lists what it saw and suggests what would make it better. Click
   a time to play that part, try a suggestion with one click, then save it or undo it.
 - **Chat:** say what should change, for the whole picture, a box you draw (*Select area*, below the message) or an object
-  you click; send as many as you like, and go on with "a bit more" after an answer.
+  you click in the picture; send as many as you like, and go on with "a bit more" after an answer.
   Claude works on a copy for each one, and you see it at work: what it says, the
   steps it takes, the lines it changes, and pictures on the way. Compare before and after, walk
   round in the draft, and apply only the ones you want: 1 and 4 of five, say.
@@ -222,8 +222,9 @@ narrower by its edge, are four tabs:
 The chat reaches the Claude Code session that opened the studio, so keep that one
 open; permissions are still asked there. Its steps are shown by hooks that run only
 in that session, and only while a request is open. The page talks only to a server
-on your own machine. The final video changes
-after the next full render (or `restyle`, for converter values).
+on your own machine. *Make video*, at the top, tells
+how long the full render takes, going by the last frames made on your machine, and hands it
+to Claude once you confirm; the page then counts the frames.
 
 ## License
 

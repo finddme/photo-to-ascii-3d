@@ -91,26 +91,30 @@ const talk = {
     if (n.status === "sent") out.push(make("p", "queued", T.status.sent));
     return out;
   },
-  acts(n) {
+  acts(n, few) {
     const el = make("div", "acts"), add = (text, act, go) => { const b = make("button", go ? "go" : "", text); b.type = "button"; b.disabled = !!memo.busy; b.dataset.f = text; b.addEventListener("click", act); el.append(b); };
     if (n.apply) add(memo.busy === "applied" ? T.applying : T.keep, () => memo.judge([n.id], "applied"), true);
-    if (n.status === "replied" && n.changed) add(memo.busy === "declined" ? T.judging : T.decline, () => memo.judge([n.id], "declined"));
+    if (n.status === "replied" && n.changed && !few) add(memo.busy === "declined" ? T.judging : T.decline, () => memo.judge([n.id], "declined"));
     if (n.undo) add(memo.busy === "undone" ? T.judging : T.takeOut, () => memo.judge([n.id], "undone"));
     if (n.apply) {
       const i = memo.info[memo.key(n)], on = memo.open === n.id && memo.trial !== n.id && memo.step === null; add(on ? T.closeReview : T.compare, () => on ? memo.pick(null) : memo.pick(n.id));
       if (on && i && i.outside !== null) add(memo.diff ? T.diffOff : T.diffOn, () => { memo.diff = !memo.diff; memo.list(); });
-      if (state.live && memo.trial !== n.id) add(T.walk, () => memo.walk(n));
+      if (state.live && memo.trial !== n.id && !few) add(T.walk, () => memo.walk(n));
     }
     if (["sent", "read", "working"].includes(n.status)) add(T.withdraw, () => memo.judge([n.id], "withdrawn"));
     else if (!memo.live().includes(n)) add(T.removeOne, () => { memo.checked = new Set([n.id]); memo.remove(); });
     return el;
   },
+  short(n) {                                                    // one answer at a time is open; the others wait in two lines
+    return n.status === "replied" && n.changed && memo.open !== n.id && memo.items.filter(x => x.status === "replied" && x.changed).length > 1;
+  },
   thread(n) {                                                   // what was asked, what is done for it, and a card with the result
-    const live = memo.live().includes(n), chat = live || n.status === "replied", full = chat || memo.open === n.id, li = make("li", "wish " + n.status + (full ? " open" : "")), col = make("div", "wishbody");
+    const live = memo.live().includes(n), chat = live || n.status === "replied", full = chat && !talk.short(n) || memo.open === n.id, li = make("li", "wish " + n.status + (full ? " open" : "")), col = make("div", "wishbody");
     if (memo.picking) { const c = make("input"); c.type = "checkbox"; c.checked = memo.checked.has(n.id); c.dataset.f = "c"; c.setAttribute("aria-label", T.pickOne(n.id)); c.addEventListener("change", () => { c.checked ? memo.checked.add(n.id) : memo.checked.delete(n.id); memo.asking = false; memo.list(); }); li.classList.add("picks"); li.append(c); }
     li.append(col);
     if (!full) {
-      const b = make("button", "brief"); b.type = "button"; b.dataset.f = "h"; b.setAttribute("aria-expanded", false); b.append(make("span", "mine", n.text), make("em", "", T.status[n.status])); b.addEventListener("click", () => memo.pick(n.id)); col.append(b); return li;
+      const b = make("button", "brief"); b.type = "button"; b.dataset.f = "h"; b.setAttribute("aria-expanded", false); b.append(make("span", "mine", n.text), ...(talk.short(n) ? [] : [make("em", "", T.status[n.status])])); b.addEventListener("click", () => memo.pick(n.id)); col.append(b);
+      if (talk.short(n)) { const c = make("div", "card small"), t = make("p", "reply", n.talk.findLast(t => t.who === "agent")?.text || ""); c.append(t, talk.acts(n, true)); col.append(c); } return li;
     }
     const body = talk.body(n), reply = body.at(-1)?.classList.contains("reply") ? body.pop() : null, acts = talk.acts(n), i = memo.info[memo.key(n)], pc = v => (v * 100).toFixed(v < .1 ? 1 : 0); col.append(...body);
     if (!chat) { const b = make("button", "", T.fold); b.type = "button"; b.dataset.f = "h"; b.setAttribute("aria-expanded", true); b.addEventListener("click", () => memo.pick(null)); acts.append(b); }
@@ -123,6 +127,7 @@ const talk = {
     if (d?.last && !d.last.old) { const b = make("button", "link", T.foundOpen); b.type = "button"; b.addEventListener("click", () => memo.side("found")); line(d.last.at, make("p", "", T.foundChat), b); }
     if (d?.busy) line(Infinity, make("p", "", T.foundBusy), ...talk.work(talk.live(0).filter(s => s.at >= d.since), { id: 0 }, true));
     if (d?.waiting) line(Infinity, make("p", "", T.foundWaits));
+    const v = video.data; if (v && video.going(v)) line(Infinity, ...video.lines(v).filter(Boolean).map(t => make("p", "", t))); else if (v?.state === "done" && v.at) line(v.at, make("p", "", T.makeDone(v.file)));
     const s = memo.sending; if (s) { const b = make("div", "mine"); b.append(make("p", "", s.text), make("small", "", T.sending)); const li = make("li", "sendline"); li.append(b); out.push({ at: Infinity, el: li }); }
     return out;
   },
@@ -131,7 +136,7 @@ const talk = {
     if (!state) return;
     found.work(); const box = $("wishscroll"), low = box.scrollHeight - box.scrollTop - box.clientHeight < 60, act = document.activeElement, li0 = act?.closest?.("#wishlist li"), f = li0 && act.dataset.f, id0 = li0?.dataset.id, was = $("wishlist").childElementCount;
     const threads = memo.items.map(n => {
-      const seen = talk.steps.findLast(s => s.note === n.id)?.seq, key = JSON.stringify([n, seen, memo.open === n.id && [memo.step, memo.diff, memo.info[memo.key(n)]], memo.trial === n.id, memo.busy, memo.picking, memo.checked.has(n.id)]);
+      const seen = talk.steps.findLast(s => s.note === n.id)?.seq, key = JSON.stringify([n, seen, memo.open === n.id && [memo.step, memo.diff, memo.info[memo.key(n)]], memo.trial === n.id, memo.busy, memo.picking, memo.checked.has(n.id), talk.short(n)]);
       let k = talk.kept.get(n.id); if (k?.key !== key) { const el = talk.thread(n); el.dataset.id = n.id; k = { key, el }; talk.kept.set(n.id, k); }
       return { at: n.talk.findLast(t => t.who === "me").at, el: k.el };
     });
@@ -139,6 +144,10 @@ const talk = {
     if (list.length !== now.length || list.some((e, i) => e !== now[i])) $("wishlist").replaceChildren(...list);
     talk.tick(); if (f) $("wishlist").querySelector(`li[data-id="${id0}"] [data-f="${CSS.escape(f)}"]`)?.focus({ preventScroll: true });
     if (low || talk.jump || !was) { box.scrollTop = box.scrollHeight; talk.jump = false; }
+    if (talk.see) {                                              // the one that was opened: its buttons are at its end
+      const li = $("wishlist").querySelector(`li[data-id="${talk.see}"]`), a = li?.getBoundingClientRect(), b = box.getBoundingClientRect(); talk.see = null;
+      if (a && a.bottom > b.bottom) box.scrollTop += a.bottom - b.bottom + 8; else if (a && a.top < b.top) box.scrollTop += a.top - b.top - 4;
+    }
   },
 };
 addEventListener("DOMContentLoaded", () => talk.poll());

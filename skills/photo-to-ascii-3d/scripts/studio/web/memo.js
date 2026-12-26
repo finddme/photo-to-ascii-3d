@@ -4,7 +4,7 @@
    Uses app.js, look.js and space.js. */
 
 const memo = {
-  draft: null, items: [], listening: false, open: null, checked: new Set(), trial: null, diff: false, step: null, busy: "", pics: new Map(), info: {}, at: "wishes", loose: "", told1: false, all: [], trash: null, drawing: false, asking: false, picking: false,
+  draft: null, items: [], listening: false, open: null, checked: new Set(), trial: null, diff: false, step: null, busy: "", pics: new Map(), info: {}, at: "wishes", loose: "", told1: false, all: [], trash: null, drawing: false, asking: false, picking: false, bad: new Set(), last: new Map(), warming: false, touched: 0,
 
   of: () => memo.trial ? { values: {}, draft: memo.trial } : { values: { ...changed(), ...(way.guest ? { "@camera": way.guest } : {}) } },     // what the server should draw
   get: id => memo.items.find(n => n.id === id),
@@ -65,7 +65,7 @@ const memo = {
     $("values").hidden = memo.at !== "values"; $("camera").hidden = memo.at !== "camera"; $("foot").hidden = memo.at !== "values" && memo.at !== "camera"; $("pending").hidden = !memo.draft && !$("memotext").value.trim() || memo.at === "wishes"; $("wishes").hidden = memo.at !== "wishes"; $("found").hidden = memo.at !== "found";
   },
   async side(v) {
-    const was = memo.at; memo.at = v; if (v !== was) $("after").textContent = ""; if (v !== was && v !== "wishes") memo.close(); if (v === "found") found.read(); memo.sides(); if (v === was) return;
+    const was = memo.at; memo.at = v; if (v !== was) $("after").textContent = ""; if (v !== was && v !== "wishes") memo.close(); if (v === "found") found.read(); memo.sides(); memo.warm(); if (v === was) return;
     if (was === "camera") await way.exit(); if (v === "camera" && memo.at === v) await way.enter();
   },
   title() { const n = memo.live().filter(x => x.status === "replied").length; document.title = (n ? `(${n}) ` : "") + state.title + " – Studio"; },
@@ -96,7 +96,7 @@ const memo = {
     $("wishdrop").disabled = !!memo.busy || !some.length; $("wishdrop").textContent = T.remove(some.length); $("wishapply").textContent = memo.busy === "applied" ? T.applying : T.keepAll(on.length);
     const f = memo.follow(); $("follow").hidden = !f; if (f) $("followtext").textContent = T.follow(f.id);
     const g = memo.aim(); $("aim").hidden = g === null; if (g !== null) $("aimtext").textContent = S().head.groups[g].label; $("memotext").placeholder = memo.draft || g !== null ? T.memoAsk : T.talkAsk;
-    talk.draw(); memo.sides(); found.show(); if (state) memo.title(); memo.compare();
+    talk.draw(); memo.sides(); found.show(); if (state) memo.title(); memo.compare(); video.show(); memo.warm();
   },
   follow() {                                                    // which answered request the next message goes on with
     if (memo.draft || memo.aim() !== null) return null; const can = n => n && ["replied", "declined"].includes(n.status), when = n => n.talk.findLast(t => t.who === "me").at, open = memo.get(memo.open), last = memo.items.reduce((a, b) => !a || when(b) > when(a) ? b : a, null);
@@ -130,6 +130,7 @@ const memo = {
   async tell(ids, verdict) { try { const s = await api("/api/verdict", { ids, verdict }); memo.told(s.notes, s.listening); return true; } catch (e) { note("memo", say(e)); setTimeout(() => note("memo", ""), 12000); return false; } },
   async judge(ids, verdict) {
     if (memo.busy) return;
+    const after = ids.length === 1 && ["applied", "declined"].includes(verdict) ? ids[0] : null;
     memo.busy = verdict; memo.list();
     try {
       const s = await api("/api/verdict", { ids, verdict }), bad = s.overlaps, went = ids.length - bad.length;
@@ -137,6 +138,7 @@ const memo = {
       if (ids.includes(memo.trial)) memo.leave(false); if (ids.includes(memo.open)) memo.close(true);
       memo.told(s.notes, s.listening); if (s.revision !== state.revision) load(s);
       $("after").textContent = [verdict === "applied" && went ? T.kept(went) : "", bad.length ? T.overlaps(bad.join(", ")) : "", verdict === "undone" ? T.tookOut : verdict === "declined" ? T.declined : ""].filter(Boolean).join(" "); note("memo", "");
+      const left = after === null || bad.length || memo.draft || $("memotext").value.trim() ? [] : memo.items.filter(n => n.status === "replied" && n.changed), next = left.find(n => n.id > after) || left[0]; if (next) memo.pick(next.id);
       if (look.on) { look.sceneKey = null; fetchSpace().then(() => ascii(0)); }
     } catch (e) { note("memo", say(e)); setTimeout(() => note("memo", ""), 8000); }
     memo.busy = ""; memo.show();
@@ -162,14 +164,30 @@ const memo = {
     return memo.pics.get(key);
   },
   pick(id) {
-    memo.open = id; memo.step = null; memo.diff = false; memo.zoom(1); memo.failed = ""; if (memo.trial) memo.leave();
+    memo.open = id; talk.see = id; memo.step = null; memo.diff = false; memo.zoom(1); memo.failed = ""; if (memo.trial) memo.leave();
     const n = memo.get(id);
     if (n && n.changed && n.status !== "applied") memo.look(n);
     memo.list();
   },
+  /* What will probably be wanted next is made ahead, one thing at a time and only while nobody waits for Blender: the
+     comparisons of the answers there are, then the scene for the 3D view. Only beside the chat, where both are used: on
+     the other tabs the next thing is a slider or the camera, and that must not find Blender at work */
+  quiet: () => !(busy || look.busy || look.shooting || look.playing || way.drag || saving || memo.busy || memo.trial || memo.drawing || Object.keys(sceneValues()).length),
+  idle: ms => memo.quiet() && performance.now() - memo.touched > ms,
+  next: () => state.live && memo.at === "wishes" ? memo.items.find(n => n.status === "replied" && n.changed && !memo.info[memo.key(n)] && !memo.bad.has(memo.key(n))) : null,
+  async warm() {
+    if (memo.warming || !state) return; memo.warming = true;
+    for (let n; (n = memo.next()) || sceneAhead();) {
+      if (!url.now) memo.touched = performance.now();
+      if (!url.now || !memo.idle(n ? 700 : 3000)) { await new Promise(r => setTimeout(r, 250)); continue; }
+      if (!n) { await openAhead(); continue; }
+      await memo.look(n); if (memo.info[memo.key(n)]) await Promise.all([memo.pic(n, "before"), memo.pic(n, "after")]);
+    }
+    memo.warming = false;
+  },
   async look(n) {                                                // what changed: ready at once, or drawn anew when the scene has moved on since
     const key = memo.key(n); if (memo.info[key] || memo.drawing === key) return; memo.drawing = key;
-    try { memo.info[key] = await api("/api/review", { id: n.id }); } catch (e) { memo.failed = say(e); }
+    try { memo.info[key] = await api("/api/review", { id: n.id }); memo.last.set(n.id, key); } catch (e) { memo.bad.add(key); if (memo.open === n.id) memo.failed = say(e); }
     if (memo.drawing === key) memo.drawing = false; memo.list();
   },
   close(quiet) { if (memo.open === null) return; memo.open = memo.step = null; memo.diff = false; if (!quiet) memo.list(); },
@@ -177,9 +195,11 @@ const memo = {
     const n = memo.get(memo.open), ready = n && n.changed, k = n ? memo.step ?? (ready ? null : n.steps.findLastIndex(s => s.picture && !s.old)) : null, step = n && k !== null && k >= 0 ? n.steps[k] : null;
     const on = !!n && !memo.trial && !memo.draft && !!(step?.picture || ready && n.status !== "applied"), mine = memo.shown = {};
     $("review").hidden = !on; $("dock").hidden = look.on || on; if (!on) return;
-    const known = step || memo.info[memo.key(n)], at = " " + seconds(n.frame); $("wastag").textContent = `${T.wasTag}${at} (${known ? T.zoomHint : T.wasEarly})`; $("istag").textContent = step ? memo.step === null ? `${T.soFar}: ${step.text}` : step.text : (memo.diff ? T.diffTag : T.isTag) + at;
+    const known = step || memo.info[memo.key(n)], was = !known && memo.pics.has(memo.last.get(n.id) + "|after|") ? memo.last.get(n.id) : null, at = " " + seconds(n.frame); $("wastag").textContent = `${T.wasTag}${at} (${known ? T.zoomHint : was ? T.redrawing : T.wasEarly})`; $("istag").textContent = step ? memo.step === null ? `${T.soFar}: ${step.text}` : step.text : (memo.diff ? T.diffTag : T.isTag) + at + (was ? ` (${T.redrawing})` : "");
     const put = async (img, url) => { const u = await url; if (mine === memo.shown && u && img.src !== u) img.src = u; return u; };
-    $("wait").hidden = !!known; $("wait").textContent = memo.failed || T.reviewing; if (!known) $("is").removeAttribute("src");
+    $("review").classList.toggle("again", !!was); $("wait").hidden = !!known || !!was && !memo.failed; $("wait").textContent = memo.failed || T.reviewing;
+    if (was) { if (!memo.failed) memo.look(n); for (const [i, k] of [["was", "before"], ["is", "after"]]) put($(i), memo.pics.get(`${was}|${k}|`)); return; }
+    if (!known) $("is").removeAttribute("src");
     if (ready && !known && !memo.failed) memo.look(n);
     put($("was"), known && !step ? memo.pic(n, "before") : memo.pic({ ...n, again: "early" + n.again }, "before")); if (known) put($("is"), step ? memo.pic(n, "step", k + 1) : memo.pic(n, memo.diff ? "changed" : "after"));
   },
@@ -245,4 +265,5 @@ $("reviewend").title = T.closeReview; $("reviewend").setAttribute("aria-label", 
 $("memotext").setAttribute("aria-label", T.memoAsk); $("aimoff").title = T.unpick; $("aimoff").setAttribute("aria-label", T.unpick);
 $("followoff").addEventListener("click", () => { const f = memo.follow(); if (f) memo.loose = f.id + "|" + f.replied; memo.close(true); memo.list(); $("memotext").focus(); }); $("followoff").textContent = T.followOff;
 $("memotext").addEventListener("input", () => { memo.grow(); $("memosend").disabled = !!memo.busy || !$("memotext").value.trim(); });
-$("memotext").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); memo.send(); } else if (e.key === "Escape") { e.stopPropagation(); $("space").focus({ preventScroll: true }); } });
+$("memotext").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); memo.send(); } else if (e.key === "Escape") { e.stopPropagation(); if (!$("memotext").value.trim()) { if (memo.draft) memo.drop(); else if (memo.aim() !== null) select(null); } $("memotext").blur(); $("space").focus({ preventScroll: true }); } });
+for (const t of ["pointerdown", "keydown", "wheel"]) addEventListener(t, () => { memo.touched = performance.now(); }, { capture: true, passive: true });

@@ -21,11 +21,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from studio import mirror, notes, review
+from studio import film, mirror, notes, review
 
 WEB = Path(__file__).resolve().parent / "web"
 STATIC = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"), "/space.js": ("space.js", "text/javascript"),
-          "/look.js": ("look.js", "text/javascript"), "/memo.js": ("memo.js", "text/javascript"), "/way.js": ("way.js", "text/javascript"), "/chat.js": ("chat.js", "text/javascript"), "/review.js": ("review.js", "text/javascript"), "/split.js": ("split.js", "text/javascript"), "/style.css": ("style.css", "text/css")}
+          "/look.js": ("look.js", "text/javascript"), "/memo.js": ("memo.js", "text/javascript"), "/way.js": ("way.js", "text/javascript"), "/chat.js": ("chat.js", "text/javascript"), "/review.js": ("review.js", "text/javascript"), "/film.js": ("film.js", "text/javascript"), "/split.js": ("split.js", "text/javascript"), "/style.css": ("style.css", "text/css")}
 LOCAL = {"127.0.0.1", "localhost"}
 MAX_BODY, MAX_NOTE = 64 * 1024, 1024 * 1024               # a note lists the objects it is about
 IDLE = 30 * 60
@@ -66,13 +66,13 @@ class Studio:
                 return p.stat().st_mtime_ns
             except OSError:
                 return None
-        return at(self.path), at(self.project.out / "test" / "ready")
+        return at(self.path), at(self.project.out / "test" / "ready"), at(self.project.out / "passes" / "scene.sha256")
 
     def refresh(self):
-        """studio.json written again, or a finished `run.py test`: the scene and its frames are ready to be read."""
+        """studio.json written again, a finished `run.py test`, or a full render that ended or began (that deletes the frames of the last one)."""
         with self.reloading:
             now = self._signs()
-            if now == self.seen or now[0] is None or now[1] is None and self.seen[1] and now[0] == self.seen[0]:      # a test is being made
+            if now == self.seen or now[0] is None or now[1] is None and self.seen[1] and (now[0], now[2]) == (self.seen[0], self.seen[2]):      # a test is being made
                 return
             self.seen = now
             try:
@@ -140,7 +140,7 @@ class Studio:
             if self.trial_of and self.trial_of[0] in ids:
                 self._end_trial()
         if len(bad) < len(ids):
-            self.seen = (0, 0)                          # read again even within one tick of the file's clock
+            self.seen = (0, 0, 0)                          # read again even within one tick of the file's clock
             self.refresh()
         if word == "applied":
             for n, why in bad.items():
@@ -151,6 +151,12 @@ class Studio:
         """A step of the agent, from the hook in Claude Code. Shown only while it is at something of this studio."""
         out = self.project.out
         self.mirror.take(d, [s["id"] for s in notes.listing(out) if s["status"] in ("read", "working")], review.current(out)["busy"])
+
+    def film(self):
+        """The user pressed "Make the video": the agent does it, unless the studio is making one from the passes there are."""
+        if self.job_state["state"] != "running":
+            film.ask(self.project.out, self.project.state()["film"])
+        return self.state()
 
     def more(self, n, text):
         notes.more(self.project.out, n, text)
@@ -332,6 +338,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._answer(lambda: s.project.note_picture(d.get("id"), d.get("kind"), d.get("step")))
         if path == "/api/ask-review":
             return self._answer(lambda: review.ask(s.project.out) or s.state())
+        if path == "/api/film":
+            return self._answer(s.film)
         if path == "/api/verdict":
             return self._answer(lambda: s.verdict(d.get("ids"), d.get("verdict")))
         if path == "/api/restyle":

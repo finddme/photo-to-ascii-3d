@@ -19,7 +19,7 @@ async function fetchSpace() {                                    // one at a tim
   look.busy = (async () => {
     do {
       look.wish = false;
-      const key = JSON.stringify([memo.trial ? memo.trial : sceneValues(), state.revision]), fresh = key !== look.sceneKey, f = look.when, wait = setTimeout(() => cover(fresh ? T.opening : ""), fresh ? 150 : 1500);
+      const key = JSON.stringify([memo.trial ? memo.trial : sceneValues(), state.revision]), fresh = key !== look.sceneKey, f = look.when, wait = setTimeout(() => look.on && cover(fresh ? T.opening : ""), fresh ? 150 : 1500);
       try {
         const blob = await api("/api/space", { ...memo.of(), frame: f, shapes: fresh ? null : look.shapes });
         if (blob) {
@@ -32,11 +32,20 @@ async function fetchSpace() {                                    // one at a tim
           paint();
         }
         clearTimeout(wait); cover("");
-      } catch (e) { clearTimeout(wait); cover(e.code ? say(e) : T.offline, true); }
+      } catch (e) { clearTimeout(wait); look.missed = key; if (look.on) cover(e.code ? say(e) : T.offline, true); }
     } while (look.wish);
     look.busy = false;
   })();
   return look.busy;
+}
+
+/* the scene is fetched before anyone opens the 3D view, so that a click on the picture answers at once */
+const sceneAhead = () => { if (!state.live || look.on || look.noGL || memo.at !== "wishes") return false; const key = JSON.stringify([sceneValues(), state.revision]); return look.sceneKey !== key && look.missed !== key; };
+async function openAhead() { if (!glReady()) return; look.when = frame; await fetchSpace(); }
+function glReady() {
+  if (S()) return true;
+  try { look.space = new Space($("gl")); } catch (e) { look.space = null; console.error(e); }
+  if (!S()?.ready) { look.space = null; look.noGL = true; } return !!S();
 }
 
 function cover(text, failed = false) {
@@ -141,7 +150,7 @@ function axis(n) {
 
 function ascii(delay = 180) {
   look.turn++; clearTimeout(look.soon);
-  $("ascii").classList.remove("on"); $("sharp").hidden = true;
+  if (!look.still) $("ascii").classList.remove("on"); $("sharp").hidden = true;
   if (look.on && look.mode === "ascii" && !look.playing) look.soon = setTimeout(() => shoot(look.turn, false), delay);
 }
 function viewNow() {                                             // this camera, the way the server asks for it
@@ -181,7 +190,7 @@ function parts() {
     const row = make("li"), eye = make("button", "eye"), name = make("button", "part");
     row.dataset.g = i; eye.type = name.type = "button"; eye.innerHTML = EYE;
     name.append(make("span", "", g.label), make("small", "", g.count.toLocaleString()));
-    eye.addEventListener("click", () => veil(i)); name.addEventListener("click", () => select(i === s.selected ? null : i)); name.addEventListener("dblclick", () => { select(i); focus(); });
+    eye.addEventListener("click", () => veil(i)); name.addEventListener("click", e => select(i === s.selected ? null : i, e.detail > 0)); name.addEventListener("dblclick", () => { select(i); focus(); });
     row.append(eye, name); return row;
   }));
   marks();
@@ -201,7 +210,8 @@ function marks() {
     $("pickcode").textContent = g.code; $("pickhide").textContent = s.hidden.has(s.selected) ? T.unhide : T.hide;
   }
 }
-function select(g) { memo.close(); if (memo.draft) { if (g !== null) memo.add(g); return; } S().selected = g; marks(); paint(); memo.list(); if (g !== null) $("parts").children[g]?.scrollIntoView({ block: "nearest" }); }
+function select(g, type = false) { memo.close(); if (memo.draft) { if (g !== null) memo.add(g); if (type) write(); return; } S().selected = g; marks(); paint(); memo.list(); if (g === null) return unbox(); $("parts").children[g]?.scrollIntoView({ block: "nearest" }); if (type) write(); }
+const write = () => { if (memo.at === "wishes" && innerWidth > 820 && !memo.trial) $("memotext").focus({ preventScroll: true }); };      // what is typed next is about it
 function veil(g) { const h = S().hidden; h.has(g) ? h.delete(g) : h.add(g); marks(); paint(); ascii(); }
 
 /* ---- time ---- */
@@ -235,6 +245,7 @@ async function watch(from = 1, to = 0, guest = null, name = "") {  // through th
 function bar() {                                                // the buttons above say what is on the screen
   const free = look.on && !look.own, ascii = !look.on || look.mode === "ascii", set = (box, name, v) => { for (const b of $(box).children) { const on = b.dataset[name] === v; b.setAttribute("aria-checked", on); b.tabIndex = on ? 0 : -1; } };
   set("cams", "cam", free ? "free" : "video"); set("modes", "mode", ascii ? "ascii" : "solid"); set("views", "view", look.on ? "now" : view); $("views").hidden = $("viewtag").hidden = free || !ascii; $("marks").hidden = !free || !ascii; $("walls").hidden = !free;
+  if (free || !ascii) look.slim = false; $("tree").hidden = !look.on || look.slim;      // the list would push the picture aside
 }
 async function cam(v) {
   memo.close(); hint(""); play(false); const ascii = !look.on || look.mode === "ascii";
@@ -264,19 +275,25 @@ async function box() {                                          // draw a box: o
 
 function unbox() { if (look.came && look.on && look.own && look.mode === "ascii" && !memo.draft) tab(false); look.came = false; }      // the box was asked for from the comparison: back to it
 
+/* a click on the picture of the comparison: the same place in the view behind it, as if nothing had moved */
+async function point(x, y) {                                    // as shares of the picture
+  if (!state.live || look.on || look.noGL) return;
+  memo.close(); look.came = look.slim = look.still = true; look.mode = "ascii"; $("ascii").src = url.now; $("ascii").classList.add("on"); await $("ascii").decode().catch(() => {});
+  await tab(true); modeOf("ascii"); look.still = false; if (!look.on || !S()?.head) return;
+  const [l, t, w, h] = crop(); show3d(); const i = S().pick(l + x * w, t + y * h); i < 0 ? unbox() : select(S().head.members[i], true);
+}
+
 /* ---- in and out ---- */
 
 async function tab(on, trial) {
   if (on === look.on || !state) return;
   if (on && !state.live) { note("tab", T["no-blender"]); return; }
   play(false); if (on) look.own = true; look.on = on; document.body.classList.toggle("looking", on);
-  $("panes").hidden = $("dock").hidden = on; $("space").hidden = !on; $("tree").hidden = !on; bar();
+  $("panes").hidden = $("dock").hidden = on; $("space").hidden = !on; if (!on) look.slim = false; bar();
   keys(); facts(); if (!trial) memo.close(true); memo.show();
   if (!on) { way.off(); pickTool("orbit"); memo.leave(); $("picked").hidden = true; look.turn++; clearTimeout(look.soon); $("film").hidden = false; moment(look.when); layout(); draw(); return; }
-  if (!S()) {
-    try { look.space = new Space($("gl")); } catch (e) { look.space = { ready: false }; console.error(e); }
-    if (!S().ready) { look.space = null; cover(T.noGL); return; }
-  }
+  if (!glReady()) { cover(T.noGL); return; }
+  if (look.busy) cover(T.opening);                                // it is being fetched already
   look.when = frame; clock(frame); marks0(); await fetchSpace(); ascii(0);
 }
 const marks0 = () => { if (S()?.head) marks(); };
@@ -311,7 +328,7 @@ function pickTool(t) { look.tool = t; hint(t === "box" ? T.boxHint : ""); if (t 
   });
   gl.addEventListener("pointerup", e => {
     if (drag && drag.how === "box" && drag.far > 5) memo.release();
-    else if (drag && drag.far < 5 && drag.how === look.tool && !way.on) { const r = $("gl").getBoundingClientRect(), i = S().pick(e.clientX - r.left, e.clientY - r.top); select(i < 0 ? null : S().head.members[i]); }
+    else if (drag && drag.far < 5 && drag.how === look.tool && !way.on) { const r = $("gl").getBoundingClientRect(), i = S().pick(e.clientX - r.left, e.clientY - r.top); select(i < 0 ? null : S().head.members[i], true); }
     if (drag && drag.far < 5 && way.on && !look.own) way.select(null);
     drag = null;
   });

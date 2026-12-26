@@ -308,6 +308,10 @@ def main():
             tool(venv, "video", [str(seq), "--out", str(pv / f"{scene.stem}.mp4"), "--fps", str(meta["fps"] / step)])
             shutil.rmtree(seq)
         else:
+            old = out / f"{scene.stem}.mp4"
+            if old.is_file() and (out / "studio").is_dir():
+                from studio import session
+                print("previous video kept:", session.keep(out, old))
             for d in ("passes", "frames"):
                 shutil.rmtree(out / d, ignore_errors=True)
             stamp = scene_stamp(scene)
@@ -317,6 +321,7 @@ def main():
             import json
             fps = json.loads((out / "passes" / "meta.json").read_text())["render"]["fps"]
             tool(venv, "video", [str(out / "frames"), "--out", str(out / f"{scene.stem}.mp4"), "--fps", str(fps)])
+            (out / "passes" / "ready").touch()           # an open studio says that the video is there
     elif cmd == "clean":
         if len(rest) != 1:
             fail("usage: run.py clean DIR")

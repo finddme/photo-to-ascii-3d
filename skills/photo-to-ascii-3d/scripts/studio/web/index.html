@@ -16,6 +16,8 @@
     <span id="viewtag" hidden></span><div id="views" class="choice" role="radiogroup"></div>
   </div>
   <div id="history">
+    <button id="make" type="button" aria-expanded="false" aria-controls="maker"></button>
+    <div id="maker" role="dialog" aria-labelledby="makerhead" hidden><h2 id="makerhead"></h2><div id="makertext"></div><div class="acts"><button id="makego" type="button" class="go"></button><button id="makeno" type="button"></button></div></div>
     <button id="undo" type="button" class="icon"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4 4 7.5 7.5 11M4.5 7.5H12a4 4 0 0 1 0 8H8"/></svg></button>
     <button id="redo" type="button" class="icon"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.500 4 16 7.500 12.500 11M15.500 7.500H8a4 4 0 0 0 0 8h4"/></svg></button>
     <button id="help" type="button" class="icon" aria-expanded="false" aria-controls="keys">?</button>
@@ -72,9 +74,9 @@
     </div>
   </div>
   <div id="time">
-    <p id="filmnote" hidden></p>
+    <button id="play" type="button" class="icon"></button>
     <div id="film" role="radiogroup"></div>
-    <div id="track" hidden><button id="play" type="button" class="icon"></button><input id="scrub" type="range" step="1"><output id="clock"></output></div>
+    <div id="track" hidden><input id="scrub" type="range" step="1"><output id="clock"></output></div>
   </div>
 </main>
 
@@ -149,6 +151,7 @@
 <script src="memo.js"></script>
 <script src="chat.js"></script>
 <script src="review.js"></script>
+<script src="film.js"></script>
 <script src="split.js"></script>
 </body>
 </html>

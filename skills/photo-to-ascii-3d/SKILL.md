@@ -110,7 +110,8 @@ three to six values you picked, looks round the scene from any side, bends the
 camera path, and draws a box on a part to say what should change. Open it only after a yes, never
 because the skill was loaded. How to pick the values, wait for the user and
 answer comments: [references/studio.md](references/studio.md). Values saved
-there are the user's decision; the full render still needs its own yes.
+there are the user's decision; the full render still needs its own yes (in the
+studio: the button "Make video", which tells the time first).
 
 **Gate P: previz (optional).** Show `previz/<name>.mp4` (and a contact
 sheet of it, since you cannot watch it yourself). Say what it is for: camera

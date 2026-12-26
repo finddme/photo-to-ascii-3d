@@ -24,7 +24,7 @@ from PIL import Image, ImageDraw, ImageOps
 from ascii3d import knobs
 from ascii3d.convert import DEFAULT, Converter, load
 from blender import campath
-from studio import manifest, merge, notes, patch, session
+from studio import film, manifest, merge, notes, patch, session
 from studio.blender import Blender, BlenderError
 
 FOLDERS = ("test/passes", "previz/passes", "passes")    # where run.py leaves passes
@@ -208,9 +208,9 @@ class Project:
 
     # ---- rendered passes
 
-    def _stale(self):
+    def _stale(self, folder=None):
         """Whether the scene has changed since these passes were made, as far as we can know."""
-        d = self.m["out"] / self.folder
+        d = self.m["out"] / (folder or self.folder)
         for name in ("scene.sha256", "scene.assumed"):  # the second: what the code was when the studio first saved over it
             try:
                 made, now = (d / name).read_text().split(), knobs.fingerprint(self.src).split()
@@ -246,7 +246,7 @@ class Project:
                 "file": self.m["code"].name, "photo": bool(self.m["photo"]), "grid": [self.render["cols"], self.render["rows"]],
                 "size": [self.render["cols"] * self.render["cell"][0], self.render["rows"] * self.render["cell"][1]],
                 "cell": self.render["cell"], "look": self.m["look"], "live": bool(self.blender), "stale": self.stale, "restyle": self._behind(),
-                "camera": self.camera, "camera_lock": self.camera_lock, "loop": bool(self.render.get("loop"))}
+                "camera": self.camera, "camera_lock": self.camera_lock, "loop": bool(self.render.get("loop")), "film": self._film()}
 
     def _with(self, changes):
         render = copy.deepcopy(self.render)
@@ -879,6 +879,12 @@ class Project:
             session.record(self.m["out"], {"event": "save", "file": code.name, "frame": frame, "changed": changed, "next": step})
             self.outdated = session.reasons(self.out, self.knobs, self._first)
             return {"changed": changed, "next": step, "stale": self.stale, "paths": self.state()["paths"], "outdated": sorted(self.outdated)}
+
+    def _film(self):
+        """The finished video. fresh: it shows the scene as it is saved."""
+        mp4 = self.m["out"] / f"{self.m['scene'].stem}.mp4"
+        got = film.current(self.m["out"], mp4, self.render["frames"])
+        return {**got, "fresh": mp4.is_file() and self.has_full() and not self._stale(FULL) and not self._behind()}
 
     def _behind(self):
         """Converter values were saved after the video was made, and its passes are still good: it can be made again."""

@@ -211,6 +211,7 @@ then sends a new request.
 | Event | What it means and what to do |
 |---|---|
 | `review` | the user pressed "Request review" (tab "AI review"). As after a `save`: look at the whole video as the scene is saved now, with new test frames when `scene.py` is newer than they are, and send `studio-review`, also when nothing is wrong. Requests that are open come first |
+| `render` | the user pressed "Make video" at the top of the page, saw how long it takes and confirmed: that is the yes of gate B for the scene as it is saved. Check that no other render writes into the folder, start `run.py render scene.py --out out` in the background, and run `studio-wait` again at once: the page counts the frames in `out/passes` itself. Open requests go on meanwhile and are not part of the video. When the render has ended, look at frames of the mp4 and tell the user. The previous mp4 is kept in `out/studio/history`. If the render fails, say so in the chat: the page only notices after 30 minutes without a new frame |
 | `applied` | the change is in `scene.py` now. Make test frames again, but only once: when no request is open any more (none with you, none waiting for the user), or the user says they are done. `run.py test scene.py --out out --frames 1,60,120`, with the frame numbers that `out/test/frames` has now. Look at `sheet.png` and `color.png`: requests that were fine alone can clash together. The page reads the new frames by itself |
 | `declined` | not wanted; the scene never had it. The user can still apply it later. If it was the last open one and others were applied, the test frames are due now |
 | `undone` | taken out of the scene again. Other applied changes stay. Test frames again, as above |
@@ -232,7 +233,7 @@ reply when you expect it.
 
 ## Do not
 
-- start a full render from here without the user's yes (gate B still holds);
+- start a full render from here without the user's yes (gate B still holds; a `render` event is that yes);
 - edit `scene.py` or `studio.json` themselves while the studio is open, except when
   the user asks for it in the chat: the page refuses to save over a changed file;
 - write into `out/studio/` yourself, except the files named in `edit`.

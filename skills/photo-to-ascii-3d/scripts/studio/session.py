@@ -82,6 +82,14 @@ def count(out):
     return len(events(out))
 
 
+def seen(out):
+    """How many of the events the agent has read (studio-wait keeps that)."""
+    try:
+        return json.loads((Path(out) / "studio" / "read.json").read_text(encoding="utf-8")).get("events", 0)
+    except (OSError, ValueError, AttributeError):
+        return 0
+
+
 def count_since(out, n):
     """How often the studio itself wrote the scene since comment n was sent (or sent back)."""
     log = events(out)
