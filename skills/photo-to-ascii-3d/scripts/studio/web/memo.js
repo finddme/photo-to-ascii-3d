@@ -4,10 +4,12 @@
    Uses app.js, look.js and space.js. */
 
 const memo = {
-  draft: null, items: [], listening: false, open: null, checked: new Set(), trial: null, diff: false, step: null, busy: "", pics: new Map(), info: {}, at: "wishes", loose: "", told1: false, all: [], trash: null, drawing: false, asking: false,
+  draft: null, items: [], listening: false, open: null, checked: new Set(), trial: null, diff: false, step: null, busy: "", pics: new Map(), info: {}, at: "wishes", loose: "", told1: false, all: [], trash: null, drawing: false, asking: false, picking: false,
 
   of: () => memo.trial ? { values: {}, draft: memo.trial } : { values: { ...changed(), ...(way.guest ? { "@camera": way.guest } : {}) } },     // what the server should draw
   get: id => memo.items.find(n => n.id === id),
+  aim: () => !memo.draft && !memo.trial && look.on && S()?.head ? S().selected : null,      // the object that is selected: a message is about it
+  about: g => ({ g, on: true, objects: S().head.members.flatMap((m, i) => m === g ? [i] : []) }),
   live: () => memo.items.filter(n => ["sent", "read", "working"].includes(n.status) || n.status === "replied" && n.changed),
 
   /* ---- the box ---- */
@@ -32,15 +34,15 @@ const memo = {
     pickTool("orbit"); memo.start({ box: [(x0 - x) / w, (y0 - y) / h, (x1 - x) / w, (y1 - y) / h].map(v => Math.min(1, Math.max(0, v))), parts, empty });
   },
   start(d) {
-    S().selected = null; marks();
+    S().selected = null; memo.pickMode(false); marks();
     memo.draft = { ...d, frame: look.when, view: posed(), key: pose() }; outline(); memo.close(true); memo.side("wishes"); memo.show(); $("memotext").focus({ preventScroll: innerWidth > 820 });
   },
   part() {                                                      // a comment on the part that was clicked, without a box
     const g = S().selected; if (g === null || memo.trial) return;
-    memo.start({ box: null, empty: 0, parts: [{ g, on: true, objects: S().head.members.flatMap((m, i) => m === g ? [i] : []) }] });
+    memo.start({ box: null, empty: 0, parts: [memo.about(g)] });
   },
   add(g) {                                                       // a click while writing: that part belongs to the request too
-    const d = memo.draft, p = d.parts.find(p => p.g === g); if (p) p.on = !p.on; else d.parts.unshift({ g, on: true, objects: S().head.members.flatMap((m, i) => m === g ? [i] : []) });
+    const d = memo.draft, p = d.parts.find(p => p.g === g); if (p) p.on = !p.on; else d.parts.unshift(memo.about(g));
     outline(); memo.side("wishes"); memo.show(); $("memoparts").children[d.parts.findIndex(p => p.g === g)]?.scrollIntoView({ block: "nearest" });
   },
   remap(before) {                                                // the scene was built again while a request is being written
@@ -70,7 +72,7 @@ const memo = {
 
   show() {                                                      // the form for a new request
     const d = memo.draft;
-    $("memotop").hidden = !d; $("memotext").placeholder = d ? T.memoAsk : T.talkAsk; if (look.on && S()?.head) marks();
+    $("memotop").hidden = !d; if (look.on && S()?.head) marks();
     if (d) {
       $("memolead").hidden = !d.box; $("memolead").textContent = d.parts.length ? T.memoLead : T.memoEmpty;
       $("memoparts").hidden = !d.parts.length;
@@ -87,35 +89,38 @@ const memo = {
   list() {
     const live = memo.live(), waiting = live.some(n => n.status === "sent"), working = live.some(talk.at), deaf = waiting && !working && !memo.listening;
     $("wishhint").textContent = deaf ? T.deaf : memo.items.length ? "" : T.hintNone; $("wishhint").hidden = !$("wishhint").textContent; $("wishhint").classList.toggle("bad", deaf);
-    const some = memo.items.filter(n => memo.checked.has(n.id)), on = some.filter(n => n.apply), can = memo.items.filter(n => n.apply && n.status === "replied"), all = can.length && can.every(n => memo.checked.has(n.id));
-    $("wishbar").hidden = !some.length || memo.asking; $("wishask").hidden = !memo.asking;
-    $("wishall").textContent = all ? T.pickNone : T.pickAll; $("wishall").hidden = can.length < 2; $("wishapply").disabled = !on.length || !!memo.busy; $("wishapply").hidden = !on.length;
-    $("wishdrop").disabled = !!memo.busy; $("wishdrop").textContent = T.remove(some.length); $("wishapply").textContent = memo.busy === "applied" ? T.applying : T.keepAll(on.length);
+    const some = memo.items.filter(n => memo.checked.has(n.id)), on = some.filter(n => n.apply), can = memo.items.filter(n => n.apply && n.status === "replied"), all = memo.items.length && some.length === memo.items.length;
+    if (!memo.items.length) memo.picking = false; $("chathead").hidden = !memo.items.length; $("chatcount").textContent = T.chatHead(memo.items.length); $("picking").textContent = memo.picking ? T.pickEnd : T.picking;
+    $("wishbar").hidden = !memo.picking || memo.asking; $("wishask").hidden = !memo.asking; $("memo").hidden = memo.picking;
+    $("wishall").textContent = all ? T.pickNone : T.pickAll; $("wishapply").disabled = !on.length || !!memo.busy; $("wishapply").hidden = !can.length;
+    $("wishdrop").disabled = !!memo.busy || !some.length; $("wishdrop").textContent = T.remove(some.length); $("wishapply").textContent = memo.busy === "applied" ? T.applying : T.keepAll(on.length);
     const f = memo.follow(); $("follow").hidden = !f; if (f) $("followtext").textContent = T.follow(f.id);
+    const g = memo.aim(); $("aim").hidden = g === null; if (g !== null) $("aimtext").textContent = S().head.groups[g].label; $("memotext").placeholder = memo.draft || g !== null ? T.memoAsk : T.talkAsk;
     talk.draw(); memo.sides(); found.show(); if (state) memo.title(); memo.compare();
   },
   follow() {                                                    // which answered request the next message goes on with
-    if (memo.draft) return null; const can = n => n && ["replied", "declined"].includes(n.status), when = n => n.talk.findLast(t => t.who === "me").at, open = memo.get(memo.open), last = memo.items.reduce((a, b) => !a || when(b) > when(a) ? b : a, null);
+    if (memo.draft || memo.aim() !== null) return null; const can = n => n && ["replied", "declined"].includes(n.status), when = n => n.talk.findLast(t => t.who === "me").at, open = memo.get(memo.open), last = memo.items.reduce((a, b) => !a || when(b) > when(a) ? b : a, null);
     const f = can(open) ? open : can(last) && last.status === "replied" ? last : null; return f && memo.loose !== f.id + "|" + f.replied ? f : null;
   },
 
   /* ---- what the user does ---- */
 
   async send() {
-    const d = memo.draft, f = memo.follow(), text = $("memotext").value.trim(), here = look.on && S()?.head; if (!text || memo.busy) return;
+    const g = memo.aim(), d = memo.draft || (g === null ? null : { box: null, parts: [memo.about(g)], frame: look.when, view: posed() }), f = memo.follow(), text = $("memotext").value.trim(), here = look.on && S()?.head; if (!text || memo.busy) return;
     memo.busy = "send"; memo.sending = { text, to: f?.id }; $("memotext").value = ""; memo.grow(); talk.jump = true; memo.show();
     try {
       const had = memo.all.map(n => n.id), s = f ? await api("/api/more", { id: f.id, text }) : await api("/api/note", { text, values: changed(), frame: d ? d.frame : here ? look.when : frame, view: d ? d.view : here ? posed() : { own: true, hide: [], hidden: [] }, box: d?.box || null, picks: d ? d.parts.filter(p => p.on).flatMap(p => p.objects) : [] });
-      memo.sending = null; memo.sent = f ? f.id : s.notes.findLast(n => !had.includes(n.id))?.id; memo.draft = null; talk.jump = true; note("memo", ""); if (d) pickTool("orbit"); memo.busy = ""; if (memo.trial) memo.leave(); memo.told(s.notes, s.listening); outline(); unbox();
+      memo.sending = null; memo.sent = f ? f.id : s.notes.findLast(n => !had.includes(n.id))?.id; memo.draft = null; if (g !== null) S().selected = null; talk.jump = true; note("memo", ""); if (d) pickTool("orbit"); memo.busy = ""; if (memo.trial) memo.leave(); memo.told(s.notes, s.listening); outline(); unbox();
     } catch (e) { note("memo", say(e)); memo.sending = null; if (!$("memotext").value) $("memotext").value = text; memo.grow(); }
     memo.busy = ""; memo.show();
   },
   grow() { const t = $("memotext"); t.style.height = ""; t.style.height = Math.min(180, t.scrollHeight + 2) + "px"; },
+  pickMode(on) { memo.picking = on; memo.asking = false; memo.checked.clear(); memo.list(); },
   /* a deletion is kept by the studio at once; for a few seconds it can be taken back */
   async remove(sure) {
     const ids = memo.items.filter(n => memo.checked.has(n.id)), kept = ids.filter(n => n.status === "applied").length; if (!ids.length) return; $("after").textContent = "";
     if (kept && !sure) { memo.asking = true; $("wishwarn").textContent = T.removeWarn(kept); memo.list(); $("wishyes").focus(); return; }
-    const t = { ids: ids.map(n => n.id) }; memo.asking = false; clearTimeout(memo.trash?.timer); memo.trash = t; memo.checked.clear(); note("memo", "");
+    const t = { ids: ids.map(n => n.id) }; memo.asking = false; memo.picking = false; clearTimeout(memo.trash?.timer); memo.trash = t; memo.checked.clear(); note("memo", "");
     if (t.ids.includes(memo.open)) memo.close(true); if (t.ids.includes(memo.trial)) memo.leave();
     $("gone").hidden = true; memo.sift(); memo.list(); if (!await memo.tell(t.ids, "deleted")) { if (memo.trash === t) memo.trash = null; memo.sift(); return memo.list(); }
     if (memo.trash !== t) return; $("gonetext").textContent = T.removed(ids.length); $("gone").hidden = false; $("goneback").focus(); t.timer = setTimeout(() => { if (memo.trash === t) { memo.trash = null; $("gone").hidden = true; } }, 7000);
@@ -226,8 +231,8 @@ function outline() {
 }
 
 for (const [id, act] of [["memosend", () => memo.send()], ["memodrop", () => memo.drop()], ["pickmend", () => memo.part()], ["trialend", () => memo.leave()], ["reviewend", () => memo.close()],
-  ["wishall", () => { const can = memo.items.filter(n => n.apply && n.status === "replied"), all = can.every(n => memo.checked.has(n.id)); memo.checked = new Set(all ? [] : can.map(n => n.id)); memo.asking = false; memo.list(); }], ["wishapply", () => memo.judge(memo.items.filter(n => n.apply && memo.checked.has(n.id)).map(n => n.id), "applied")],
-  ["wishdrop", () => memo.remove()], ["wishyes", () => memo.remove(true)], ["wishno", () => { memo.asking = false; memo.list(); }], ["goneback", () => memo.back()], ["pending", () => { memo.side("wishes"); $("memotext").focus(); }]]) $(id).addEventListener("click", act);
+  ["wishall", () => { memo.checked = new Set(memo.items.every(n => memo.checked.has(n.id)) ? [] : memo.items.map(n => n.id)); memo.list(); }], ["wishapply", async () => { await memo.judge(memo.items.filter(n => n.apply && memo.checked.has(n.id)).map(n => n.id), "applied"); memo.pickMode(false); }], ["picking", () => memo.pickMode(!memo.picking)], ["aimoff", () => { select(null); $("memotext").focus(); }],
+  ["wishdrop", () => memo.remove()], ["wishyes", () => memo.remove(true)], ["wishno", () => { memo.asking = false; if (!memo.picking) memo.checked.clear(); memo.list(); }], ["goneback", () => memo.back()], ["pending", () => { memo.side("wishes"); $("memotext").focus(); }]]) $(id).addEventListener("click", act);
 $("memohead").textContent = T.memoHead; $("wishyes").textContent = T.removeYes; $("wishno").textContent = T.drop; $("goneback").textContent = T.removeUndo; $("pending").textContent = T.pending; $("memodrop").textContent = T.unpick; $("trialend").textContent = T.trialEnd; $("pickmend").textContent = T.mendHere;
 (() => {                                                        // wheel and drag on before and after
   const r = $("review"), at = e => { const f = (e.target.closest("figure") || $("is").parentNode).getBoundingClientRect(); return [f, (e.clientX - f.left) / f.width, (e.clientY - f.top) / f.height]; }; let held = null;
@@ -237,7 +242,7 @@ $("memohead").textContent = T.memoHead; $("wishyes").textContent = T.removeYes; 
   r.addEventListener("lostpointercapture", () => { held = null; }); r.addEventListener("dblclick", () => memo.zoom(1));
 })();
 $("reviewend").title = T.closeReview; $("reviewend").setAttribute("aria-label", T.closeReview);
-$("memotext").setAttribute("aria-label", T.memoAsk);
+$("memotext").setAttribute("aria-label", T.memoAsk); $("aimoff").title = T.unpick; $("aimoff").setAttribute("aria-label", T.unpick);
 $("followoff").addEventListener("click", () => { const f = memo.follow(); if (f) memo.loose = f.id + "|" + f.replied; memo.close(true); memo.list(); $("memotext").focus(); }); $("followoff").textContent = T.followOff;
 $("memotext").addEventListener("input", () => { memo.grow(); $("memosend").disabled = !!memo.busy || !$("memotext").value.trim(); });
 $("memotext").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); memo.send(); } else if (e.key === "Escape") { e.stopPropagation(); $("space").focus({ preventScroll: true }); } });

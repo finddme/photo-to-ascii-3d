@@ -201,17 +201,17 @@ side and at any moment, as solid shapes drawn by the browser, or as characters,
 drawn by Blender once the camera rests. Beside it, in a panel you can make wider or
 narrower by its edge, are four tabs:
 
-- **Values:** turn the values with the picture beside the photo or the saved
+- **Adjust:** turn the values with the picture beside the photo or the saved
   version. *Save* changes only those numbers in `scene.py`.
 - **Camera:** see the way the camera goes as a line, drag its points and
   what it looks at, and zoom, with the video picture beside it. Only the piece
   up to the neighbouring points bends; the full render follows the same path.
-  *Play as in the video* shows it through the video's camera, before or after saving.
+  *Preview* shows it through the video's camera, before or after saving.
   Every saved path stays in a list: play an older one, or go back to it.
-- **AI review:** press *Review now*, or save a change to the camera or the scene: Claude looks at the whole video,
+- **AI review:** press *Request review*, or save a change to the camera or the scene: Claude looks at the whole video,
   lists what it saw and suggests what would make it better. Click
   a time to play that part, try a suggestion with one click, then save it or undo it.
-- **Chat:** say what should change, for the whole picture, a box you draw (*Pick an area*, beside the message) or an object
+- **Chat:** say what should change, for the whole picture, a box you draw (*Select area*, below the message) or an object
   you click; send as many as you like, and go on with "a bit more" after an answer.
   Claude works on a copy for each one, and you see it at work: what it says, the
   steps it takes, the lines it changes, and pictures on the way. Compare before and after, walk

@@ -88,8 +88,8 @@ function side(n) {                                              // 1-4 round the
   glide(() => { leave(); const s = S(); if (n > 4) return s.turn(0, (n === 5 ? TOP : -TOP) - s.pitch); s.orbit([0, Math.PI, Math.PI / 2, -Math.PI / 2][n - 1] - s.yaw, -s.pitch); });
 }
 function home() { if (!S()?.head) return; glide(ownCamera); }
-function focus() {
-  const g = S()?.selected, b = g === null || g === undefined ? S()?.all : S().boxOf(g);
+function focus(whole) {
+  const g = whole === true ? null : S()?.selected, b = g === null || g === undefined ? S()?.all : S().boxOf(g);
   if (!b) return;
   glide(() => { leave(); const s = S(), mid = [0, 1, 2].map(r => (b[r] + b[r + 3]) / 2), r = V.len([0, 1, 2].map(q => b[q + 3] - b[q])) / 2; s.dist = Math.max(.1, r / Math.min(s.tan, s.tan * $("gl").clientWidth / $("gl").clientHeight) * 1.05); s.eye = V.add(mid, s.axes().ahead, -s.dist); });
 }
@@ -193,7 +193,7 @@ function marks() {
     r.classList.toggle("off", off); r.classList.toggle("chosen", g === s.selected);
     r.firstChild.title = off ? T.unhide : T.hide; r.firstChild.setAttribute("aria-label", `${s.head.groups[g].label}: ${off ? T.unhide : T.hide}`); r.lastChild.setAttribute("aria-pressed", g === s.selected);
   }
-  $("focus").lastChild.textContent = s.selected === null ? T.allTool : T.closerTool; $("focus").title = s.selected === null ? T.allTip : T.focus; $("unhide").hidden = !s.hidden.size; $("space").classList.toggle("picking", !!memo.draft || s.selected !== null);
+  $("unhide").hidden = !s.hidden.size; $("space").classList.toggle("picking", !!memo.draft || s.selected !== null);
   const g = s.selected === null ? null : s.head.groups[s.selected];
   $("picked").hidden = !look.on || !g || !!memo.draft; $("pickmend").hidden = !!memo.trial;
   if (g) {
@@ -201,7 +201,7 @@ function marks() {
     $("pickcode").textContent = g.code; $("pickhide").textContent = s.hidden.has(s.selected) ? T.unhide : T.hide;
   }
 }
-function select(g) { memo.close(); if (memo.draft) { if (g !== null) memo.add(g); return; } S().selected = g; marks(); paint(); if (g !== null) $("parts").children[g]?.scrollIntoView({ block: "nearest" }); }
+function select(g) { memo.close(); if (memo.draft) { if (g !== null) memo.add(g); return; } S().selected = g; marks(); paint(); memo.list(); if (g !== null) $("parts").children[g]?.scrollIntoView({ block: "nearest" }); }
 function veil(g) { const h = S().hidden; h.has(g) ? h.delete(g) : h.add(g); marks(); paint(); ascii(); }
 
 /* ---- time ---- */
@@ -297,7 +297,7 @@ function pickTool(t) { look.tool = t; hint(t === "box" ? T.boxHint : ""); if (t 
   pickTool("orbit"); $("play").innerHTML = icon("M6.500 4v12l9-6Z"); $("play").setAttribute("aria-label", T.play);
   let drag = null;
   gl.addEventListener("pointerdown", e => {
-    if (!S()?.head || e.target.closest("button, #gizmo")) return;
+    if (!S()?.head || e.target.closest("button, #gizmo, #picked")) return;
     const how = e.button === 2 || (e.button < 2 && e.shiftKey) ? "pan" : e.button === 1 ? "orbit" : e.altKey ? "turn" : look.tool;
     drag = { how, x: e.clientX, y: e.clientY, far: 0 }; gl.setPointerCapture(e.pointerId); e.preventDefault(); gl.focus({ preventScroll: true });
   });
@@ -322,14 +322,14 @@ function pickTool(t) { look.tool = t; hint(t === "box" ? T.boxHint : ""); if (t 
   $("gizmo").addEventListener("pointerdown", e => { ball = { x: e.clientX, y: e.clientY, far: 0, axis: e.target.closest("g")?.dataset.axis }; $("gizmo").setPointerCapture(e.pointerId); });
   $("gizmo").addEventListener("pointermove", e => { if (!ball) return; const dx = e.clientX - ball.x, dy = e.clientY - ball.y; ball.far += Math.abs(dx) + Math.abs(dy); if (ball.far < 4) return; ball.x = e.clientX; ball.y = e.clientY; free(s => s.orbit(dx * .012, -dy * .012)); });
   $("gizmo").addEventListener("pointerup", () => { if (ball && ball.far < 4 && ball.axis && S()?.head) axis(ball.axis); ball = null; });
-  $("focus").addEventListener("click", focus);
+  $("focus").addEventListener("click", () => focus(true));
   $("walls").addEventListener("click", () => { if (!S()) return; S().through = !S().through; $("walls").setAttribute("aria-pressed", S().through); S().old = ""; S().flags(); moved(); hint(S().through ? S().cut.size ? T.wallsOn(S().cut.size) : T.wallsNone : T.wallsOff, 5000); });
   $("marks").addEventListener("click", () => { look.empty = !look.empty; $("marks").setAttribute("aria-pressed", look.empty); ascii(0); hint(look.empty ? T.marksOn : T.marksOff, 5000); });
   $("retry").addEventListener("click", () => { cover(T.opening); look.sceneKey = null; fetchSpace().then(() => ascii(0)); });
   $("play").addEventListener("click", toggle);
   $("unhide").addEventListener("click", () => { S().hidden.clear(); marks(); paint(); ascii(); });
-  $("pickfocus").addEventListener("click", focus); $("pickhide").addEventListener("click", () => veil(S().selected));
-  for (const [id, t] of [["focus", T.focus], ["walls", T.walls], ["marks", T.marks]]) { $(id).title = t; $(id).append(make("span", "", T[id === "focus" ? "closerTool" : id + "Tool"])); }
+  $("pickfocus").addEventListener("click", focus); $("pickfocus").title = T.focus; $("pickwhere").addEventListener("click", () => { const on = $("pickcodes").hidden; $("pickcodes").hidden = !on; $("pickwhere").setAttribute("aria-expanded", on); }); $("pickhide").addEventListener("click", () => veil(S().selected));
+  for (const [id, t] of [["focus", T.allTip], ["walls", T.walls], ["marks", T.marks]]) { $(id).title = t; $(id).append(make("span", "", T[id === "focus" ? "allTool" : id + "Tool"])); }
   for (const [id, t] of [["treehead", T.partsHead], ["unhide", T.showAll], ["pickfocus", T.closer], ["pickwhere", T.inCode], ["viewtag", T.view], ["retry", T.again]]) $(id).textContent = t;
   new ResizeObserver(() => { if (look.on) { paint(); if (look.mode === "ascii") ascii(300); } }).observe($("space"));
 

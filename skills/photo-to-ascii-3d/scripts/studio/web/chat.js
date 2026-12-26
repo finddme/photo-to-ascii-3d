@@ -82,7 +82,7 @@ const talk = {
     const all = [...n.talk.map(t => ({ kind: t.who, ...t })), ...n.steps.map((s, k) => ({ ...s, kind: "step", k })), ...talk.live(n.id)].map((s, i) => [s, i]).sort((a, b) => a[0].at - b[0].at || a[1] - b[1]).map(x => x[0]), out = []; let work = [], first = true, round = 0;
     const flush = going => { if (!work.length && !going) return; const made = talk.work(work, n, going); work = []; if (going) return out.push(...made); const real = made.filter(e => e.textContent || e.querySelector("img")); if (!real.length) return; const d = make("details", "past"); d.append(make("summary", "", T.didAll(real.length)), ...real); talk.fold(d, n.id + "r" + round); out.push(d); };
     for (const s of all) {
-      if (s.kind === "me") { flush(false); const b = make("div", "mine"); b.append(make("p", "", s.text)); if (first) b.append(make("small", "", T.sentWith(seconds(n.frame), !!n.box, [...new Set(n.parts)].join(", ")))); first = false; out.push(b); }
+      if (s.kind === "me") { flush(false); const b = make("div", "mine"); b.append(make("p", "", s.text)); if (first) b.append(make("small", "", T.request(n.id) + ", " + T.sentWith(seconds(n.frame), !!n.box, [...new Set(n.parts)].join(", ")))); first = false; out.push(b); }
       else if (s.kind === "agent") { flush(false); round++; out.push(make("p", "reply", s.text)); }
       else work.push(s);
     }
@@ -105,15 +105,18 @@ const talk = {
     else if (!memo.live().includes(n)) add(T.removeOne, () => { memo.checked = new Set([n.id]); memo.remove(); });
     return el;
   },
-  thread(n) {
-    const live = memo.live().includes(n), chat = live || n.status === "replied", full = chat || memo.open === n.id, li = make("li", "wish " + n.status + (full ? " open" : "")), top = make("div", "wishtop"), c = make("input");
-    c.type = "checkbox"; c.checked = memo.checked.has(n.id); c.dataset.f = "c"; c.setAttribute("aria-label", T.pickOne(n.id)); c.addEventListener("change", () => { c.checked ? memo.checked.add(n.id) : memo.checked.delete(n.id); memo.list(); });
-    const head = make(chat ? "div" : "button", "wishhead"); head.dataset.id = n.id; head.append(make("i", "", String(n.id)), make("span", "", chat ? "" : n.text), make("em", "", n.status === "replied" && !n.changed ? "" : T.status[n.status === "read" && talk.steps.some(s => s.note === n.id) ? "working" : n.status]));
-    if (!chat) { head.type = "button"; head.dataset.f = "h"; head.setAttribute("aria-expanded", full); head.addEventListener("click", () => memo.pick(full ? null : n.id)); }
-    top.append(c, head); li.append(top); if (!full) return li;
-    const body = make("div", "wishbody"), i = memo.info[memo.key(n)], pc = v => (v * 100).toFixed(v < .1 ? 1 : 0); body.append(...talk.body(n));
-    if (memo.open === n.id && n.changed && i && i.outside !== null) body.append(make("p", "with", i.picked || n.box ? i.outside < .0005 ? T.outsideNone : T.outside(pc(i.outside)) : T.whole(pc(i.inside))));
-    const acts = talk.acts(n); if (acts.firstChild) body.append(acts); li.append(body); return li;
+  thread(n) {                                                   // what was asked, what is done for it, and a card with the result
+    const live = memo.live().includes(n), chat = live || n.status === "replied", full = chat || memo.open === n.id, li = make("li", "wish " + n.status + (full ? " open" : "")), col = make("div", "wishbody");
+    if (memo.picking) { const c = make("input"); c.type = "checkbox"; c.checked = memo.checked.has(n.id); c.dataset.f = "c"; c.setAttribute("aria-label", T.pickOne(n.id)); c.addEventListener("change", () => { c.checked ? memo.checked.add(n.id) : memo.checked.delete(n.id); memo.asking = false; memo.list(); }); li.classList.add("picks"); li.append(c); }
+    li.append(col);
+    if (!full) {
+      const b = make("button", "brief"); b.type = "button"; b.dataset.f = "h"; b.setAttribute("aria-expanded", false); b.append(make("span", "mine", n.text), make("em", "", T.status[n.status])); b.addEventListener("click", () => memo.pick(n.id)); col.append(b); return li;
+    }
+    const body = talk.body(n), reply = body.at(-1)?.classList.contains("reply") ? body.pop() : null, acts = talk.acts(n), i = memo.info[memo.key(n)], pc = v => (v * 100).toFixed(v < .1 ? 1 : 0); col.append(...body);
+    if (!chat) { const b = make("button", "", T.fold); b.type = "button"; b.dataset.f = "h"; b.setAttribute("aria-expanded", true); b.addEventListener("click", () => memo.pick(null)); acts.append(b); }
+    const with_ = memo.open === n.id && n.changed && i && i.outside !== null ? make("p", "with", i.picked || n.box ? i.outside < .0005 ? T.outsideNone : T.outside(pc(i.outside)) : T.whole(pc(i.inside))) : null;
+    if (!reply) { if (acts.firstChild) col.append(acts); return li; }
+    const card = make("div", "card"); if (n.changed || !chat) card.append(make("em", "", T.status[n.status])); card.append(reply); if (with_) card.append(with_); if (acts.firstChild) card.append(acts); col.append(card); return li;
   },
   system() {                                                    // what is not about one request: the look at a saved scene
     const d = found.data, out = [], line = (at, ...what) => { const li = make("li", "sys"); li.append(...what); out.push({ at, el: li }); };
@@ -128,7 +131,7 @@ const talk = {
     if (!state) return;
     found.work(); const box = $("wishscroll"), low = box.scrollHeight - box.scrollTop - box.clientHeight < 60, act = document.activeElement, li0 = act?.closest?.("#wishlist li"), f = li0 && act.dataset.f, id0 = li0?.dataset.id, was = $("wishlist").childElementCount;
     const threads = memo.items.map(n => {
-      const seen = talk.steps.findLast(s => s.note === n.id)?.seq, key = JSON.stringify([n, seen, memo.open === n.id && [memo.step, memo.diff, memo.info[memo.key(n)]], memo.trial === n.id, memo.busy, memo.checked.has(n.id)]);
+      const seen = talk.steps.findLast(s => s.note === n.id)?.seq, key = JSON.stringify([n, seen, memo.open === n.id && [memo.step, memo.diff, memo.info[memo.key(n)]], memo.trial === n.id, memo.busy, memo.picking, memo.checked.has(n.id)]);
       let k = talk.kept.get(n.id); if (k?.key !== key) { const el = talk.thread(n); el.dataset.id = n.id; k = { key, el }; talk.kept.set(n.id, k); }
       return { at: n.talk.findLast(t => t.who === "me").at, el: k.el };
     });

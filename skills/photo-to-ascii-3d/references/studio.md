@@ -210,7 +210,7 @@ then sends a new request.
 
 | Event | What it means and what to do |
 |---|---|
-| `review` | the user pressed "Review now" (tab "AI review"). As after a `save`: look at the whole video as the scene is saved now, with new test frames when `scene.py` is newer than they are, and send `studio-review`, also when nothing is wrong. Requests that are open come first |
+| `review` | the user pressed "Request review" (tab "AI review"). As after a `save`: look at the whole video as the scene is saved now, with new test frames when `scene.py` is newer than they are, and send `studio-review`, also when nothing is wrong. Requests that are open come first |
 | `applied` | the change is in `scene.py` now. Make test frames again, but only once: when no request is open any more (none with you, none waiting for the user), or the user says they are done. `run.py test scene.py --out out --frames 1,60,120`, with the frame numbers that `out/test/frames` has now. Look at `sheet.png` and `color.png`: requests that were fine alone can clash together. The page reads the new frames by itself |
 | `declined` | not wanted; the scene never had it. The user can still apply it later. If it was the last open one and others were applied, the test frames are due now |
 | `undone` | taken out of the scene again. Other applied changes stay. Test frames again, as above |

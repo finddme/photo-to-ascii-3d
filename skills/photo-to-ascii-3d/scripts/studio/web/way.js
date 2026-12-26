@@ -115,7 +115,7 @@ const way = {
 
   panel() {
     if (memo.at !== "camera" || !state) return;
-    $("waylead").textContent = way.why || T.wayLead; $("waybody").hidden = !!way.why || !way.on; if (!way.on) return;
+    tip("waylead", way.why || T.wayLead, way.why); $("waybody").hidden = !!way.why || !way.on; if (!way.on) return;
     const k = way.list[way.at]; $("waypoint").hidden = !k; $("wayhint").hidden = !!k; way.versions(); if (!k) return;
     $("wayname").textContent = T.wayPoint(way.at + 1, k.t.toFixed(1) + T.sec); $("wayzoom").value = Math.log2(k.zoom); $("wayzoomed").textContent = "×" + k.zoom.toFixed(2);
     $("waycalm").disabled = way.plain(k); $("waydrop").disabled = way.list.length < 2;
