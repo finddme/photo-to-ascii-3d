@@ -25,7 +25,7 @@ from studio import mirror, notes, review
 
 WEB = Path(__file__).resolve().parent / "web"
 STATIC = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"), "/space.js": ("space.js", "text/javascript"),
-          "/look.js": ("look.js", "text/javascript"), "/memo.js": ("memo.js", "text/javascript"), "/way.js": ("way.js", "text/javascript"), "/chat.js": ("chat.js", "text/javascript"), "/review.js": ("review.js", "text/javascript"), "/style.css": ("style.css", "text/css")}
+          "/look.js": ("look.js", "text/javascript"), "/memo.js": ("memo.js", "text/javascript"), "/way.js": ("way.js", "text/javascript"), "/chat.js": ("chat.js", "text/javascript"), "/review.js": ("review.js", "text/javascript"), "/split.js": ("split.js", "text/javascript"), "/style.css": ("style.css", "text/css")}
 LOCAL = {"127.0.0.1", "localhost"}
 MAX_BODY, MAX_NOTE = 64 * 1024, 1024 * 1024               # a note lists the objects it is about
 IDLE = 30 * 60
@@ -330,6 +330,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._answer(lambda: s.alone(lambda p: p.review(d.get("id"), lambda: s.draft(d.get("id")))))
         if path == "/api/note-picture":
             return self._answer(lambda: s.project.note_picture(d.get("id"), d.get("kind"), d.get("step")))
+        if path == "/api/ask-review":
+            return self._answer(lambda: review.ask(s.project.out) or s.state())
         if path == "/api/verdict":
             return self._answer(lambda: s.verdict(d.get("ids"), d.get("verdict")))
         if path == "/api/restyle":

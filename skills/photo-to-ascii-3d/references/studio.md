@@ -11,7 +11,7 @@ with a box on a part or without. You work with files and six commands; the page 
 | `run.py studio-step studio.json ID "TEXT"` | one line on the page: what you are doing about request ID |
 | `run.py studio-look studio.json ID ["TEXT"] [--frames 60,180]` | draws your draft for request ID from where it was made, prints the paths (needs Blender). The page shows the picture as a step, with TEXT. `--frames` adds moments of the video |
 | `run.py studio-reply studio.json ID "TEXT"` | your answer to request ID; the page then shows before and after |
-| `run.py studio-review studio.json FILE` | after a save: shows what you found on the page (tab "Review"), with suggestions the user can try with one click |
+| `run.py studio-review studio.json FILE` | after a save, or when the user asks for it: shows what you found on the page (tab "AI review"), with suggestions the user can try with one click |
 | `run.py restyle scene.py --out out` | the mp4 again after converter values changed (needs the passes of a full render) |
 
 The server needs test frames (`run.py test`). In Docker add `--host 0.0.0.0`
@@ -117,7 +117,10 @@ The tab lists every path that was saved, and the scene's own; the user can play 
 older one and go back to it. That too comes as a `save` with `@camera`.
 
 Put what you found on the page with `studio-review`, not only in the chat. Until
-then the page says that you are looking. Write a JSON file anywhere outside `out/studio/`:
+then the page says that you are looking. Look at the whole video, not only at what was
+saved: brightness, colours and light, whether the subject stays in the picture and reads
+at once, the motion, and what the photo has and the scene lacks. Suggest what would make it better, with
+the knobs or the camera path; what neither can do goes into `text` or `items`, so that the user can ask for it in the chat. Write a JSON file anywhere outside `out/studio/`:
 
 ```json
 {
@@ -207,6 +210,7 @@ then sends a new request.
 
 | Event | What it means and what to do |
 |---|---|
+| `review` | the user pressed "Review now" (tab "AI review"). As after a `save`: look at the whole video as the scene is saved now, with new test frames when `scene.py` is newer than they are, and send `studio-review`, also when nothing is wrong. Requests that are open come first |
 | `applied` | the change is in `scene.py` now. Make test frames again, but only once: when no request is open any more (none with you, none waiting for the user), or the user says they are done. `run.py test scene.py --out out --frames 1,60,120`, with the frame numbers that `out/test/frames` has now. Look at `sheet.png` and `color.png`: requests that were fine alone can clash together. The page reads the new frames by itself |
 | `declined` | not wanted; the scene never had it. The user can still apply it later. If it was the last open one and others were applied, the test frames are due now |
 | `undone` | taken out of the scene again. Other applied changes stay. Test frames again, as above |

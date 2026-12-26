@@ -17,7 +17,7 @@ const talk = {
   },
   tick() {                                                      // the seconds that run
     const now = Date.now() / 1000 + talk.ahead;
-    for (const e of document.querySelectorAll("#wishlist [data-since]")) { const s = Math.max(0, Math.round(now - e.dataset.since)); e.textContent = s < 2 ? "" : s < 60 ? s + T.sec : `${Math.floor(s / 60)}${T.min} ${s % 60}${T.sec}`; }
+    for (const e of document.querySelectorAll("aside [data-since]")) { const s = Math.max(0, Math.round(now - e.dataset.since)); e.textContent = s < 2 ? "" : s < 60 ? s + T.sec : `${Math.floor(s / 60)}${T.min} ${s % 60}${T.sec}`; }
   },
   live(id) {                                                    // the steps of one request, words put together again
     const out = [], by = new Map();
@@ -118,14 +118,15 @@ const talk = {
   system() {                                                    // what is not about one request: the look at a saved scene
     const d = found.data, out = [], line = (at, ...what) => { const li = make("li", "sys"); li.append(...what); out.push({ at, el: li }); };
     if (d?.last && !d.last.old) { const b = make("button", "link", T.foundOpen); b.type = "button"; b.addEventListener("click", () => memo.side("found")); line(d.last.at, make("p", "", T.foundChat), b); }
-    if (d?.busy) line(Infinity, make("p", "", T.foundBusy), ...talk.work(talk.live(0), { id: 0 }, true));
+    if (d?.busy) line(Infinity, make("p", "", T.foundBusy), ...talk.work(talk.live(0).filter(s => s.at >= d.since), { id: 0 }, true));
+    if (d?.waiting) line(Infinity, make("p", "", T.foundWaits));
     const s = memo.sending; if (s) { const b = make("div", "mine"); b.append(make("p", "", s.text), make("small", "", T.sending)); const li = make("li", "sendline"); li.append(b); out.push({ at: Infinity, el: li }); }
     return out;
   },
 
   draw() {
     if (!state) return;
-    const box = $("wishscroll"), low = box.scrollHeight - box.scrollTop - box.clientHeight < 60, act = document.activeElement, li0 = act?.closest?.("#wishlist li"), f = li0 && act.dataset.f, id0 = li0?.dataset.id, was = $("wishlist").childElementCount;
+    found.work(); const box = $("wishscroll"), low = box.scrollHeight - box.scrollTop - box.clientHeight < 60, act = document.activeElement, li0 = act?.closest?.("#wishlist li"), f = li0 && act.dataset.f, id0 = li0?.dataset.id, was = $("wishlist").childElementCount;
     const threads = memo.items.map(n => {
       const seen = talk.steps.findLast(s => s.note === n.id)?.seq, key = JSON.stringify([n, seen, memo.open === n.id && [memo.step, memo.diff, memo.info[memo.key(n)]], memo.trial === n.id, memo.busy, memo.checked.has(n.id)]);
       let k = talk.kept.get(n.id); if (k?.key !== key) { const el = talk.thread(n); el.dataset.id = n.id; k = { key, el }; talk.kept.set(n.id, k); }

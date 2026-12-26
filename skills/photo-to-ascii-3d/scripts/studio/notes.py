@@ -256,7 +256,8 @@ def listening(out):
 
 THEN = {"note": "Edit only the files in `edit` (a copy for this request). Say what you are doing with run.py studio-step {path} {id} \"...\", look with run.py studio-look {path} {id}, then: run.py studio-reply {path} {id} \"what you changed\"",
         "more": "The user goes on about request {id}: `text` is new, `said` is the talk so far. Change the same files in `edit` further, they hold your last version; look, then answer with run.py studio-reply {path} {id} \"...\"",
-        "save": "The user wrote these values to the code. Keep them. next=render: the scene changed, make test frames again, look at them, and show what you found, with suggestions to try, with run.py studio-review {path} FILE.",
+        "save": "The user wrote these values to the code. Keep them. next=render: the scene changed, make test frames again, look at the whole video (light, colours, framing, motion, not only what was saved), and show what you found, with suggestions to try, with run.py studio-review {path} FILE.",
+        "review": "The user asks you to review the scene as it is saved now. If scene.py is newer than the test frames, make them again first. Look at the whole video (light, colours, framing, motion, what the photo has and the scene lacks), then show what you found, with suggestions to try, with run.py studio-review {path} FILE, also when nothing is wrong.",
         "applied": "The user took your change into the scene. When no request is open any more, make test frames again (run.py test, same frames as before).",
         "declined": "The user did not want this change; the scene never had it. Nothing to undo. If no request is open now and others were applied, make test frames.",
         "closed": "The user read your answer.", "withdrawn": "The user took the request back: stop working on it.",

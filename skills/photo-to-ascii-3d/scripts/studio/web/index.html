@@ -43,9 +43,6 @@
         <g id="waypts"></g></svg>
       <svg id="gizmo" viewBox="-46 -46 92 92" aria-hidden="true"></svg>
       <div id="lookdock" class="dock">
-        <button id="picktool" type="button" data-tool="orbit"></button>
-        <button id="boxtool" type="button" data-tool="box"></button>
-        <i></i>
         <button id="focus" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4M7.500 10h5M10 7.500v5"/></svg></button>
         <button id="walls" type="button" aria-pressed="true"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6.500 10 3l7 3.500v7L10 17l-7-3.500Z" stroke-dasharray="2.200 2.200"/><path d="M7.500 10a2.500 2.500 0 1 0 5 0 2.500 2.500 0 0 0-5 0Z"/></svg></button>
         <button id="marks" type="button" aria-pressed="true" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.500 3.500h13v13h-13ZM8 3.500v13M12.500 3.500v13M3.500 8h13M3.500 12.500h13"/></svg></button>
@@ -65,8 +62,6 @@
       <button id="real" type="button"></button>
       <button id="in" type="button" class="icon"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10h10M10 5v10"/></svg></button>
       <button id="fit" type="button"></button>
-      <i></i>
-      <button id="mend" type="button"></button>
     </div>
   </div>
   <div id="time">
@@ -76,6 +71,7 @@
   </div>
 </main>
 
+<div id="split" role="separator" aria-orientation="vertical" tabindex="0"></div>
 <aside>
   <div id="sides" class="choice" role="radiogroup"></div>
   <section id="values">
@@ -111,11 +107,14 @@
         <ul id="memoparts"></ul>
       </div>
       <div id="follow" hidden><span id="followtext"></span><button id="followoff" type="button" class="link"></button></div>
-      <div id="memoline"><textarea id="memotext" rows="2" maxlength="4000"></textarea><button id="memosend" type="button" class="go"></button></div>
+      <div id="memoline"><textarea id="memotext" rows="2" maxlength="4000"></textarea><button id="boxtool" type="button" aria-pressed="false"></button><button id="memosend" type="button" class="go"></button></div>
     </div>
   </section>
   <section id="found" hidden>
     <p id="foundlead"></p>
+    <button id="foundask" type="button"></button>
+    <p id="foundnote" hidden></p>
+    <div id="foundwork" hidden></div>
     <p id="foundtext"></p>
     <ol id="founditems"></ol>
     <h2 id="foundhead"></h2>
@@ -148,5 +147,6 @@
 <script src="memo.js"></script>
 <script src="chat.js"></script>
 <script src="review.js"></script>
+<script src="split.js"></script>
 </body>
 </html>

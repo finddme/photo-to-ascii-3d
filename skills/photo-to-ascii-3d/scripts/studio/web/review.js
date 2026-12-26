@@ -9,7 +9,6 @@ const found = {
     if (JSON.stringify(d) === JSON.stringify(found.data)) return;
     const at = found.data?.last?.at, first = !found.data; found.data = d;
     if (d?.last && !d.last.old && d.last.at !== at) { if (memo.at !== "found" && localStorage.getItem("studio-read") !== String(d.last.at)) { found.news = true; if (!first) $("after").textContent = T.foundNew; } }
-    if (!d?.last && !d?.busy && memo.at === "found") memo.at = "values";
     memo.sides(); found.show(); talk.draw();
   },
   read() { found.news = false; if (found.data?.last) localStorage.setItem("studio-read", found.data.last.at); found.show(); },
@@ -20,15 +19,26 @@ const found = {
   set(to) {                                                     // one step of undo, like a value moved by hand
     values = { ...values, ...structuredClone(to) }; $("after").textContent = ""; settle(); rows(); refresh(false);
   },
+  async ask() {
+    if (found.asking) return; found.asking = true; found.show();
+    try { const s = await api("/api/ask-review", {}); note("found", ""); found.told(s.review); } catch (e) { note("found", say(e)); setTimeout(() => note("found", ""), 8000); }
+    found.asking = false; found.show();
+  },
+  work() {                                                      // what the agent does for the review, as in the talk
+    const d = found.data; $("foundwork").hidden = !d?.busy; if (d?.busy) $("foundwork").replaceChildren(...talk.work(talk.live(0).filter(s => s.at >= d.since), { id: 0 }, true)); else $("foundwork").replaceChildren();
+  },
   play(a, b) { const f = way.frameOf(a); watch(f, Math.min(state.frames, Math.max(f + 1, way.frameOf(b)))); },
 
   show() {
     const d = found.data; if (!d || !state) return;
-    const now = JSON.stringify([d, values, state.camera, state.knobs, saving]); if (now === found.drawn) return; found.drawn = now;
+    const now = JSON.stringify([d, values, state.camera, state.knobs, saving, found.asking, memo.listening, memo.live().some(talk.at)]); if (now === found.drawn) return; found.drawn = now;
     const r = d.last, button = (cls, text, act) => { const b = make("button", cls, text); b.type = "button"; b.addEventListener("click", act); return b; };
+    const waits = d.waiting || found.asking, helping = memo.live().some(talk.at), deaf = d.waiting && !memo.listening && !helping, tell = waits ? deaf ? T.deaf : helping ? T.foundQueue : "" : dirty() && !d.busy ? T.foundDirty : "";
     $("foundlead").textContent = d.busy ? T.foundBusy : r?.old ? T.foundOld : T.foundLead; $("foundlead").classList.toggle("bad", !!r?.old && !d.busy);
+    $("foundask").textContent = d.busy ? T.foundAsks[2] : waits ? T.foundAsks[1] : T.foundAsks[0]; $("foundask").disabled = d.busy || waits;
+    $("foundnote").textContent = tell; $("foundnote").hidden = !tell; $("foundnote").classList.toggle("bad", !!deaf); found.work();
     for (const id of ["foundtext", "founditems", "foundtips"]) $(id).hidden = !r; $("foundhead").hidden = !r?.suggest.length; if (!r) return;
-    $("foundhead").textContent = T.foundHead; $("foundtext").textContent = r.text; $("found").classList.toggle("old", r.old);
+    $("foundhead").textContent = T.foundHead; $("foundtext").textContent = r.text; $("found").classList.toggle("old", r.old || d.busy);
     $("founditems").replaceChildren(...r.items.map(x => {
       const li = make("li", x.warn ? "warn" : ""); if (x.from !== null) { const b = button("when", T.span(x.from, x.to), () => found.play(Math.max(0, x.from - (x.from === x.to ? 1 : 0)), Math.min(state.frames / state.fps, x.to + (x.from === x.to ? 1 : 0)))); b.disabled = !state.live; li.append(b); }
       li.append(make("p", "", x.text)); return li;
@@ -44,3 +54,4 @@ const found = {
     }));
   },
 };
+$("foundask").addEventListener("click", () => found.ask());

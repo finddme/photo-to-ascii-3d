@@ -92,13 +92,23 @@ def send(path, source):
     return 0
 
 
+def ask(out):
+    """The user wants a review now, of the scene as it is saved. Once is enough until it came."""
+    now = current(out)
+    if not (now["busy"] or now["waiting"]):
+        session.record(out, {"event": "review"})
+
+
 def current(out):
-    """For the page. old: the scene was changed after the agent looked. busy: the agent has read the last save and may be looking."""
+    """For the page. old: the scene was changed after the agent looked. waiting: the user asked for a review and the agent has
+    not read that yet. busy: it has read that, or the last save, and may be looking since `since`."""
     got, log = _read(_file(out)), session.events(out)
     last = max((i for i, e in enumerate(log) if e.get("event") in CHANGES), default=-1)
     old = bool(got) and last >= got["event"]
-    busy = False
-    if last >= 0 and log[last]["event"] == "save" and log[last].get("next") == "render" and (not got or old):
-        seen = (_read(Path(out) / "studio" / "read.json") or {}).get("events", 0)
-        busy = seen > last and time.time() - session.moment(log[last]) < PATIENCE
-    return {"busy": busy, "last": got and {**{k: got[k] for k in ("text", "items", "suggest", "at")}, "old": old}}
+    due = last if last >= 0 and log[last]["event"] == "save" and log[last].get("next") == "render" and (not got or old) else -1
+    asked = max((i for i, e in enumerate(log) if e.get("event") == "review"), default=-1)
+    if not got or asked >= got["event"]:
+        due = max(due, asked)
+    seen = (_read(Path(out) / "studio" / "read.json") or {}).get("events", 0)
+    busy = 0 <= due < seen and time.time() - session.moment(log[due]) < PATIENCE
+    return {"busy": busy, "waiting": due >= seen and due == asked >= 0, "since": session.moment(log[due]) if busy else 0, "last": got and {**{k: got[k] for k in ("text", "items", "suggest", "at")}, "old": old}}

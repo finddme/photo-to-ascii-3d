@@ -60,7 +60,7 @@ const memo = {
       b.replaceChildren(T.sides[v], ...(n ? [make("b", ready ? "ready" : "", String(n))] : v === "values" && dirty > (state && bent() ? 1 : 0) || path || v === "found" && found.news ? [make("b", "dot" + (v === "found" ? " ready" : ""))] : []));
       b.setAttribute("aria-checked", on); b.tabIndex = on ? 0 : -1;
     }
-    $("values").hidden = memo.at !== "values"; $("camera").hidden = memo.at !== "camera"; $("foot").hidden = memo.at !== "values" && memo.at !== "camera"; $("pending").hidden = !memo.draft && !$("memotext").value.trim() || memo.at === "wishes"; $("wishes").hidden = memo.at !== "wishes"; $("found").hidden = memo.at !== "found"; $("sides").lastChild.hidden = !found.data?.last && !found.data?.busy;
+    $("values").hidden = memo.at !== "values"; $("camera").hidden = memo.at !== "camera"; $("foot").hidden = memo.at !== "values" && memo.at !== "camera"; $("pending").hidden = !memo.draft && !$("memotext").value.trim() || memo.at === "wishes"; $("wishes").hidden = memo.at !== "wishes"; $("found").hidden = memo.at !== "found";
   },
   async side(v) {
     const was = memo.at; memo.at = v; if (v !== was) $("after").textContent = ""; if (v !== was && v !== "wishes") memo.close(); if (v === "found") found.read(); memo.sides(); if (v === was) return;
@@ -92,7 +92,7 @@ const memo = {
     $("wishall").textContent = all ? T.pickNone : T.pickAll; $("wishall").hidden = can.length < 2; $("wishapply").disabled = !on.length || !!memo.busy; $("wishapply").hidden = !on.length;
     $("wishdrop").disabled = !!memo.busy; $("wishdrop").textContent = T.remove(some.length); $("wishapply").textContent = memo.busy === "applied" ? T.applying : T.keepAll(on.length);
     const f = memo.follow(); $("follow").hidden = !f; if (f) $("followtext").textContent = T.follow(f.id);
-    talk.draw(); memo.sides(); if (state) memo.title(); memo.compare();
+    talk.draw(); memo.sides(); found.show(); if (state) memo.title(); memo.compare();
   },
   follow() {                                                    // which answered request the next message goes on with
     if (memo.draft) return null; const can = n => n && ["replied", "declined"].includes(n.status), when = n => n.talk.findLast(t => t.who === "me").at, open = memo.get(memo.open), last = memo.items.reduce((a, b) => !a || when(b) > when(a) ? b : a, null);
@@ -202,7 +202,7 @@ const memo = {
 };
 
 /* the camera of a comment, enough to stand there again */
-const pose = () => JSON.stringify([look.own, look.when, S().eye, S().yaw, S().pitch, S().tan, $("gl").clientWidth, $("gl").clientHeight]);
+const pose = () => JSON.stringify([look.own, look.when, S().eye, S().yaw, S().pitch, ...(look.own ? [] : [S().tan, $("gl").clientWidth, $("gl").clientHeight])]);      // the picture of the video only changes its size with the view
 function posed() {
   const s = S(), names = s.head.groups.map(g => g.label);
   return { ...viewNow(), eye: s.eye, quat: s.quat(), tan: s.tan, shift: s.shift || [0, 0], dist: s.dist, hidden: [...s.hidden].map(g => names[g]), through: s.through };
@@ -227,7 +227,7 @@ function outline() {
 
 for (const [id, act] of [["memosend", () => memo.send()], ["memodrop", () => memo.drop()], ["pickmend", () => memo.part()], ["trialend", () => memo.leave()], ["reviewend", () => memo.close()],
   ["wishall", () => { const can = memo.items.filter(n => n.apply && n.status === "replied"), all = can.every(n => memo.checked.has(n.id)); memo.checked = new Set(all ? [] : can.map(n => n.id)); memo.asking = false; memo.list(); }], ["wishapply", () => memo.judge(memo.items.filter(n => n.apply && memo.checked.has(n.id)).map(n => n.id), "applied")],
-  ["mend", () => box()], ["wishdrop", () => memo.remove()], ["wishyes", () => memo.remove(true)], ["wishno", () => { memo.asking = false; memo.list(); }], ["goneback", () => memo.back()], ["pending", () => { memo.side("wishes"); $("memotext").focus(); }]]) $(id).addEventListener("click", act);
+  ["wishdrop", () => memo.remove()], ["wishyes", () => memo.remove(true)], ["wishno", () => { memo.asking = false; memo.list(); }], ["goneback", () => memo.back()], ["pending", () => { memo.side("wishes"); $("memotext").focus(); }]]) $(id).addEventListener("click", act);
 $("memohead").textContent = T.memoHead; $("wishyes").textContent = T.removeYes; $("wishno").textContent = T.drop; $("goneback").textContent = T.removeUndo; $("pending").textContent = T.pending; $("memodrop").textContent = T.unpick; $("trialend").textContent = T.trialEnd; $("pickmend").textContent = T.mendHere;
 (() => {                                                        // wheel and drag on before and after
   const r = $("review"), at = e => { const f = (e.target.closest("figure") || $("is").parentNode).getBoundingClientRect(); return [f, (e.clientX - f.left) / f.width, (e.clientY - f.top) / f.height]; }; let held = null;

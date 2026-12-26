@@ -6,7 +6,6 @@ const look = {
   on: false, mode: "solid", tool: "orbit", own: true, when: 1, empty: true, playing: false, run: 0, saves: 0,
   space: null, shapes: null, sceneKey: null, turn: 0, asked: 0, wish: false, busy: false, soon: 0, held: new Set(), last: "",
 };
-const TOOLS = { orbit: "M5 2.500v12.500l3.300-3 2.200 5 2.200-1-2.200-4.800H15Z", box: "M3 6V3h3M9 3h2M14 3h3v3M17 9v2M17 14v3h-3M11 17H9M6 17H3v-3M3 11V9" };
 const EYE = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10s3-5 8-5 8 5 8 5-3 5-8 5-8-5-8-5Z"/><circle cx="10" cy="10" r="2.200"/><path class="slash" d="M4 16 16 4"/></svg>';
 const icon = d => `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="${d}"/></svg>`;
 const S = () => look.space;
@@ -194,7 +193,7 @@ function marks() {
     r.classList.toggle("off", off); r.classList.toggle("chosen", g === s.selected);
     r.firstChild.title = off ? T.unhide : T.hide; r.firstChild.setAttribute("aria-label", `${s.head.groups[g].label}: ${off ? T.unhide : T.hide}`); r.lastChild.setAttribute("aria-pressed", g === s.selected);
   }
-  $("unhide").hidden = !s.hidden.size; $("space").classList.toggle("picking", !!memo.draft || s.selected !== null);
+  $("focus").lastChild.textContent = s.selected === null ? T.allTool : T.closerTool; $("focus").title = s.selected === null ? T.allTip : T.focus; $("unhide").hidden = !s.hidden.size; $("space").classList.toggle("picking", !!memo.draft || s.selected !== null);
   const g = s.selected === null ? null : s.head.groups[s.selected];
   $("picked").hidden = !look.on || !g || !!memo.draft; $("pickmend").hidden = !!memo.trial;
   if (g) {
@@ -235,7 +234,7 @@ async function watch(from = 1, to = 0, guest = null, name = "") {  // through th
 
 function bar() {                                                // the buttons above say what is on the screen
   const free = look.on && !look.own, ascii = !look.on || look.mode === "ascii", set = (box, name, v) => { for (const b of $(box).children) { const on = b.dataset[name] === v; b.setAttribute("aria-checked", on); b.tabIndex = on ? 0 : -1; } };
-  set("cams", "cam", free ? "free" : "video"); set("modes", "mode", ascii ? "ascii" : "solid"); set("views", "view", look.on ? "now" : view); $("views").hidden = $("viewtag").hidden = free || !ascii; $("marks").hidden = !free || !ascii;
+  set("cams", "cam", free ? "free" : "video"); set("modes", "mode", ascii ? "ascii" : "solid"); set("views", "view", look.on ? "now" : view); $("views").hidden = $("viewtag").hidden = free || !ascii; $("marks").hidden = !free || !ascii; $("walls").hidden = !free;
 }
 async function cam(v) {
   memo.close(); hint(""); play(false); const ascii = !look.on || look.mode === "ascii";
@@ -260,7 +259,7 @@ function toggle() { if (!look.on) return watch(frame); memo.close(); play(); }
 async function box() {                                          // draw a box: on the video when that is on the screen, else on the free view
   if (look.on && look.tool === "box") { pickTool("orbit"); return unbox(); }
   memo.close(); play(false); if (memo.at === "camera") await memo.side("wishes"); look.came = !look.on; if (!look.on) { await tab(true); if (!S()?.head) return; modeOf("ascii"); }
-  pickTool("box"); memo.side("wishes");
+  pickTool("box"); memo.side("wishes"); if (innerWidth <= 820) $("port").scrollIntoView({ block: "start", behavior: "smooth" });      // there the picture stands above the chat
 }
 
 function unbox() { if (look.came && look.on && look.own && look.mode === "ascii" && !memo.draft) tab(false); look.came = false; }      // the box was asked for from the comparison: back to it
@@ -289,12 +288,12 @@ function modeOf(m) { look.mode = m; bar(); ascii(0); }
 
 /* ---- wiring ---- */
 
-function pickTool(t) { look.tool = t; hint(t === "box" ? T.boxHint : ""); if (t === "box") { memo.close(); memo.leave(); } for (const b of document.querySelectorAll("#lookdock [data-tool]")) b.setAttribute("aria-pressed", b.dataset.tool === t); $("space").classList.toggle("boxing", t === "box"); }
+function pickTool(t) { look.tool = t; hint(t === "box" ? T.boxHint : ""); if (t === "box") { memo.close(); memo.leave(); } $("boxtool").setAttribute("aria-pressed", t === "box"); $("space").classList.toggle("boxing", t === "box"); }
 (() => {
   const gl = $("space"), radio = (box, list, attr, act) => $(box).replaceChildren(...list.map(([v, t]) => { const b = make("button", "", t); b.type = "button"; b.dataset[attr] = v; b.setAttribute("role", "radio"); b.addEventListener("click", () => act(v)); return b; }));
   radio("cams", Object.entries(T.cams), "cam", cam); for (const b of $("cams").children) b.title = T.camTip[b.dataset.cam];
   radio("modes", Object.entries(T.modes), "mode", mode); bar();
-  for (const [t, text, tip] of [["orbit", T.pickTool, T.pickTip], ["box", T.mend, T.boxTip]]) { const b = $(t === "box" ? "boxtool" : "picktool"); b.innerHTML = icon(TOOLS[t]); b.append(make("span", "", text)); b.title = tip; b.addEventListener("click", () => t === "box" ? box() : pickTool(t)); }
+  $("boxtool").innerHTML = icon("M3 6V3h3M9 3h2M14 3h3v3M17 9v2M17 14v3h-3M11 17H9M6 17H3v-3M3 11V9"); $("boxtool").append(make("span", "", T.mend)); $("boxtool").title = T.boxTip; $("boxtool").addEventListener("click", () => box());
   pickTool("orbit"); $("play").innerHTML = icon("M6.500 4v12l9-6Z"); $("play").setAttribute("aria-label", T.play);
   let drag = null;
   gl.addEventListener("pointerdown", e => {
@@ -324,8 +323,8 @@ function pickTool(t) { look.tool = t; hint(t === "box" ? T.boxHint : ""); if (t 
   $("gizmo").addEventListener("pointermove", e => { if (!ball) return; const dx = e.clientX - ball.x, dy = e.clientY - ball.y; ball.far += Math.abs(dx) + Math.abs(dy); if (ball.far < 4) return; ball.x = e.clientX; ball.y = e.clientY; free(s => s.orbit(dx * .012, -dy * .012)); });
   $("gizmo").addEventListener("pointerup", () => { if (ball && ball.far < 4 && ball.axis && S()?.head) axis(ball.axis); ball = null; });
   $("focus").addEventListener("click", focus);
-  $("walls").addEventListener("click", () => { if (!S()) return; S().through = !S().through; $("walls").setAttribute("aria-pressed", S().through); S().old = ""; moved(); });
-  $("marks").addEventListener("click", () => { look.empty = !look.empty; $("marks").setAttribute("aria-pressed", look.empty); ascii(0); });
+  $("walls").addEventListener("click", () => { if (!S()) return; S().through = !S().through; $("walls").setAttribute("aria-pressed", S().through); S().old = ""; S().flags(); moved(); hint(S().through ? S().cut.size ? T.wallsOn(S().cut.size) : T.wallsNone : T.wallsOff, 5000); });
+  $("marks").addEventListener("click", () => { look.empty = !look.empty; $("marks").setAttribute("aria-pressed", look.empty); ascii(0); hint(look.empty ? T.marksOn : T.marksOff, 5000); });
   $("retry").addEventListener("click", () => { cover(T.opening); look.sceneKey = null; fetchSpace().then(() => ascii(0)); });
   $("play").addEventListener("click", toggle);
   $("unhide").addEventListener("click", () => { S().hidden.clear(); marks(); paint(); ascii(); });

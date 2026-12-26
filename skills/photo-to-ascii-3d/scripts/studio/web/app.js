@@ -12,18 +12,19 @@ const KO = {
   blender: "Blender가 멈췄어요: ", slow: "놓으면 장면을 다시 만들어 보여 줘요. 몇 초 걸려요.", building: "Blender가 장면을 다시 만드는 중이에요…",
   zoomHint: "휠로 확대", tune: "조절", around: "둘러보기", solid: "입체", opening: "Blender로 장면을 여는 중이에요…", again: "다시 시도", noGL: "이 브라우저에서는 3D를 그릴 수 없어요. 하드웨어 가속을 켜 주세요.",
  
-  sides: { values: "값", camera: "카메라", wishes: "대화", found: "검토" }, mend: "구역 고르기", mendHere: "여기 고치기", memoHead: "고른 것", memoLead: "상자 안에 주로 있는 것을 골랐어요. 화면이나 장면 목록에서 누르면 더해져요.", memoEmpty: "빈 곳이에요. 여기에 무엇을 만들지 적어 주세요.", memoAsk: "어떻게 고칠까요? 예: 선물을 더 크게, 빨간 상자는 빼 줘",
+  sides: { values: "값", camera: "카메라", wishes: "대화", found: "AI 검토·제안" }, mend: "구역 고르기", mendHere: "여기 고치기", memoHead: "고른 것", memoLead: "상자 안에 주로 있는 것을 골랐어요. 화면이나 장면 목록에서 누르면 더해져요.", memoEmpty: "빈 곳이에요. 여기에 무엇을 만들지 적어 주세요.", memoAsk: "어떻게 고칠까요? 예: 선물을 더 크게, 빨간 상자는 빼 줘",
   send: "보내기", sending: "보내는 중…", drop: "그만두기", withdraw: "요청 취소", deaf: "지금 기다리는 에이전트가 없어요. Claude Code에 “스튜디오 이어서 봐 줘”라고 한 번 말하면 여기로 답이 와요.",
-  hintNone: "바꾸고 싶은 것을 아래에 적어 보내세요. 예: “별을 더 크게”, “8초에서 조금 물러나 줘”. 한 부분만 고치려면 화면에서 [구역 고르기]로 묶거나 물체를 먼저 고르세요.", hintSent: "보냈어요. 이어서 다른 곳도 고를 수 있어요.",
+  hintNone: "바꾸고 싶은 것을 아래에 적어 보내세요. 예: “별을 더 크게”, “8초에서 조금 물러나 줘”. 한 부분만 고치려면 아래 [구역 고르기]로 묶거나 화면에서 물체를 먼저 누르세요.", hintSent: "보냈어요. 이어서 다른 곳도 고를 수 있어요.",
   status: { sent: "차례 기다림", read: "읽었어요", working: "고치는 중", replied: "확인해 주세요", answered: "답이 왔어요", applied: "적용함", declined: "적용 안 함", withdrawn: "취소함", closed: "답 확인함", undone: "되돌림" }, again: "먼저 적용한 수정과 같은 곳을 건드려서, 에이전트가 그 위에 다시 맞추고 있어요.",
-  pickTool: "고르기", pickTip: "누르면 물체를 골라요. 끌면 둘러봐요", boxTip: "상자를 그려 고칠 곳을 골라요 (B)", boxHint: "고칠 곳을 끌어서 상자로 묶으세요. Esc를 누르면 그만둬요.", closerTool: "가까이", wallsTool: "앞 벽 숨기기", marksTool: "빈 곳 표시",
+  split: "화면과 패널의 너비 조절 (끌기, ← →, 두 번 누르면 처음 너비)", boxTip: "상자를 그려 고칠 곳을 골라요 (B)", boxHint: "고칠 곳을 끌어서 상자로 묶으세요. Esc를 누르면 그만둬요.", closerTool: "고른 물체 크게", allTool: "전체 보기", allTip: "장면 전체가 보이게 물러나요. 물체를 고르면 그 물체로 다가가요 (F)", wallsTool: "가리는 벽 숨기기", marksTool: "안 만든 곳 표시",
+  wallsOn: n => `앞을 가리던 벽·천장 ${n}개를 숨겼어요. 영상에는 그대로 나와요.`, wallsNone: "켰어요. 지금 각도에서는 앞을 가리는 벽이 없어요.", wallsOff: "벽을 모두 보여요. 밖에서 보면 벽이 안을 가릴 수 있어요.", marksOn: "아무것도 만들지 않은 곳을 회색으로 칠해요. 영상에는 나오지 않아요.", marksOff: "회색 표시를 껐어요. 만들지 않은 곳은 검게 보여요.",
   why: "처음 고른 이유: ", range: (a, b) => `${a}부터 ${b}까지 쓸 수 있어서 가장 가까운 값으로 맞췄어요.`, badNumber: "숫자로 적어 주세요.", oldPic: "이전 장면", filmOld: "썸네일을 지금 장면으로 다시 그리는 중이에요. 흐린 것은 이전 장면이에요.", filmOff: "썸네일은 이전 장면이에요.",
   pending: "쓰던 말이 있어요. 이어 쓰기", remove: n => `${n}개 삭제`, removeWarn: n => `적용한 요청 ${n}개는 기록만 지워지고 장면은 그대로예요. 지운 뒤에는 그 요청만 따로 되돌릴 수 없어요.`, removeYes: "그래도 삭제", removed: n => `요청 ${n}개를 삭제했어요.`, removeUndo: "삭제 취소", inCode: "코드에서 보기",
   keep: "적용", decline: "적용 안 함", okay: "확인", takeOut: "되돌리기", keepAll: n => `고른 ${n}개 적용`, keepNone: "적용할 것을 고르세요", pickAll: "모두 고르기", pickNone: "모두 풀기", applying: "합쳐서 확인하는 중…", pickOne: n => `${n}번 고르기`, doneHead: n => `끝난 요청 ${n}개`, steps: "진행 과정",
   min: "분", talkAsk: "무엇을 바꿀까요?", unpick: "고른 것 빼기", follow: n => `${n}번에 이어서 말하기`, followOff: "새로 말하기", thinking: "생각하는 중", didAll: n => `한 일 ${n}개`,
   asks: "Claude Code에서 허락을 기다리고 있어요. 그 창에서 확인해 주세요.", stopped: "에이전트가 답을 보내지 않고 멈췄어요. Claude Code에서 이어서 해 달라고 말해 주세요.",
   doCode: "장면 코드", doList: "조절값 목록", doEdit: f => `${f} 고치기`, doRead: f => `${f} 읽기`, doPicture: "그림 확인", doLook: "그려 보는 중", doReview: "검토 올리기", doFind: "코드에서 찾기", doWeb: "웹에서 찾기", doRun: "명령 실행", doHelper: "도우미에게 맡기기",
-  foundChat: "저장한 장면을 살펴봤어요.", foundOpen: "검토 보기",
+  foundChat: "AI가 저장한 장면을 검토했어요.", foundOpen: "검토·제안 보기",
   reloadPage: "스튜디오가 새 버전으로 다시 켜졌어요. 이 창을 새로고침해 주세요.", restart: "스튜디오가 업데이트됐어요. 스튜디오를 껐다가 다시 켠 뒤 새로고침해 주세요.",
   loading: "불러오는 중", drawing1: "그리는 중", wasEarly: "요청할 때 화면", removeOne: "삭제", judging: "처리하는 중…", badColor: "색은 #ffcc00처럼 여섯 자리로 적어 주세요.", boxMiss: "영상 화면 안쪽을 끌어서 상자로 묶어 주세요.",
   sentWith: (t, box, parts) => [`${t} 화면`, box ? "구역 하나" : "", parts].filter(Boolean).join(", "), tipMoves: n => `지금 길에서 점 ${n}개가 바뀌어요.`,
@@ -32,13 +33,14 @@ const KO = {
   kept: n => `${n}개를 적용했어요. 전체 영상은 다시 렌더해야 바뀌어요.`, overlaps: l => `${l}번은 먼저 적용한 수정과 겹쳐서 에이전트가 다시 맞춰요.`, tookOut: "그 요청만 되돌렸어요.", declined: "적용하지 않았어요. 대화에서 그 요청을 눌러 나중에 적용할 수 있어요.",
   "undo-overlaps": "나중에 바뀐 코드와 겹쳐서 이것만 되돌릴 수 없어요. 새 요청으로 “빼 달라”고 적어 주세요.", "too-many-notes": "요청은 한 번에 20개까지 보낼 수 있어요. 먼저 온 답을 확인해 주세요.", "note-gone": "이미 끝난 요청이에요.",
   share: (n, of) => n === of ? `${n.toLocaleString()}개` : `${of.toLocaleString()}개 중 ${n.toLocaleString()}개`,
-  focus: "고른 것 가까이 보기, 없으면 전체 (F)", walls: "앞을 가리는 벽과 천장 숨기기", marks: "아무것도 없는 곳을 회색으로 보기",
+  focus: "고른 물체로 다가가서 크게 봐요 (F)", walls: "앞을 가리는 벽과 천장 숨기기", marks: "아무것도 없는 곳을 회색으로 보기",
   partsHead: "장면 목록", showAll: "모두 보이기", hide: "숨기기", unhide: "보이기", closer: "가까이 보기", where: n => `물체 ${n}개`, line: (f, l) => `${f} ${l}째 줄`,
   play: "재생", pause: "멈춤", rough: "거친 미리보기", sharp: "선명하게 그렸어요", drawing: "글자로 그리는 중…", void: n => `(빈 곳 ${n}%)`, without: "이 각도에서 뺀 효과: ", effects: { steam: "김", pour: "붓기", lines: "전선" },
   way: "카메라 길", wayLead: "점을 끌면 옆 점까지만 부드럽게 휘어요. 내려다볼 때는 높이가 그대로예요. 높이는 점을 누르면 나오는 파란 화살표로 바꿔요.", wayHint: "길 위의 점을 누르세요. 왼쪽 아래 작은 화면이 영상에 나오는 모습이에요.", wayPoint: (n, t) => `${n}번 점, ${t}`,
   wayZoom: "확대", wayAdd: "지금 순간에 점 넣기", wayDrop: "점 빼기", wayCalm: "이 점 원래대로", ways: "길 버전", wayFirst: "처음 길", wayNow: "고치는 중", waySaved: t => `${t} 저장`, wayOther: "지금 저장된 길", wayInUse: "사용 중", wayUse: "이 길로 바꾸기", wayGuest: n => `‘${n}’을 보는 중이에요. 아직 바꾸지 않았어요.`, wayAim: "보는 곳", wayPeek: "영상 화면", wayBig: "영상 화면을 ASCII로 크게 보기", wayMoved: n => n ? `점 ${n}개 바꿈` : "처음 길로", wayNone: "카메라가 지나는 길을 다 읽지 못해서 여기서는 고칠 수 없어요.",
   wayPlay: "영상처럼 재생", wayBack: "길 고치기로 돌아가기",
-  foundLead: "저장한 장면을 에이전트가 보고 적은 내용이에요. 시간을 누르면 그 구간이 재생돼요.", foundOld: "이 검토 뒤에 장면이 바뀌었어요. 아래는 바뀌기 전 장면에 대한 내용이에요.", foundBusy: "에이전트가 저장한 장면을 살펴보는 중이에요.", foundHead: "추천안", foundNew: "에이전트의 검토가 왔어요. ‘검토’에서 볼 수 있어요.",
+  foundAsks: ["지금 검토받기", "검토를 기다리는 중…", "검토하는 중…"], foundWaits: "검토를 부탁했어요. AI가 곧 시작해요.", foundQueue: "하던 요청을 마치면 검토를 시작해요.", foundDirty: "저장하지 않은 변경은 검토에 들어가지 않아요. 먼저 저장하세요.",
+  foundLead: "[지금 검토받기]를 누르거나 카메라나 장면을 바꿔 저장하면 AI가 영상 전체를 검토하고 더 나은 방법을 제안해요. 시간을 누르면 그 구간이 재생돼요.", foundOld: "이 검토 뒤에 장면이 바뀌었어요. 아래는 바뀌기 전 장면에 대한 내용이에요.", foundBusy: "AI가 저장한 장면을 검토하는 중이에요.", foundHead: "AI의 제안", foundNew: "AI의 검토가 왔어요. ‘AI 검토·제안’에서 볼 수 있어요.",
   tipTry: "적용해 보기", tipPlay: "재생", tipBack: "되돌리기", tipOn: "적용해 본 상태예요. 마음에 들면 저장하세요.", tipSaved: "저장돼 있어요.", tipLocked: "지금 장면에서는 바꿀 수 없는 값이에요.", span: (a, b) => a === b ? `${a}초` : `${a}~${b}초`,
   axis: { X: "오른쪽에서 보기", "-X": "왼쪽에서 보기", Y: "뒤에서 보기", "-Y": "앞에서 보기", Z: "위에서 보기", "-Z": "아래에서 보기" }, gridShort: (c, r) => `가로 ${c}자, 세로 ${r}자.`, trail: "미리보기에는 잔상 효과가 빠져 있어요.",
   savedRender: "저장했어요. 재생하면 바로 볼 수 있고, 완성 영상은 다음에 전체 렌더할 때 바뀌어요.", differs: "코드와 렌더된 값이 달라 잠갔어요: ",
@@ -63,11 +65,12 @@ const EN = {
   blender: "Blender stopped: ", slow: "Let go and the scene is built again. This takes a few seconds.", building: "Blender is building the scene again…",
   zoomHint: "Wheel to zoom", tune: "Tune", around: "Look around", solid: "Solid", opening: "Opening the scene in Blender…", again: "Try again", noGL: "This browser cannot draw 3D. Turn on hardware acceleration.",
  
-  sides: { values: "Values", camera: "Camera", wishes: "Chat", found: "Review" }, mend: "Pick an area", mendHere: "Change this", memoHead: "Picked", memoLead: "What stands mostly inside the box is picked. Click things in the picture or the list to add them.", memoEmpty: "Nothing is here. Say what should be built in this place.", memoAsk: "What should change? For example: make the presents bigger, leave out the red one",
+  sides: { values: "Values", camera: "Camera", wishes: "Chat", found: "AI review" }, mend: "Pick an area", mendHere: "Change this", memoHead: "Picked", memoLead: "What stands mostly inside the box is picked. Click things in the picture or the list to add them.", memoEmpty: "Nothing is here. Say what should be built in this place.", memoAsk: "What should change? For example: make the presents bigger, leave out the red one",
   send: "Send", sending: "Sending…", drop: "Never mind", withdraw: "Withdraw", deaf: "No agent is waiting right now. Tell it in the chat: “look at my studio comments”.",
-  hintNone: "Write below what should change, such as “a bigger star” or “step back a little at 8 s”. For one part only, draw a box with [Pick an area] or click an object first.", hintSent: "Sent. You can pick the next place now.",
+  hintNone: "Write below what should change, such as “a bigger star” or “step back a little at 8 s”. For one part only, draw a box with [Pick an area] below or click an object in the picture first.", hintSent: "Sent. You can pick the next place now.",
   status: { sent: "In line", read: "Read", working: "Working", replied: "Ready to check", answered: "Answered", applied: "Applied", declined: "Not applied", withdrawn: "Withdrawn", closed: "Read", undone: "Taken out" }, again: "This touches the same place as a change you applied first. Your agent is fitting it on top.",
-  pickTool: "Select", pickTip: "Click to select an object, drag to look round", boxTip: "Draw a box round what should change (B)", boxHint: "Drag a box round what should change. Esc to stop.", closerTool: "Go closer", wallsTool: "Hide near walls", marksTool: "Mark gaps",
+  split: "Width of the picture and the panel (drag, ← →, double-click for the first width)", boxTip: "Draw a box round what should change (B)", boxHint: "Drag a box round what should change. Esc to stop.", closerTool: "Zoom to object", allTool: "See everything", allTip: "Steps back until the whole scene is seen. Select an object to go to that instead (F)", wallsTool: "Hide walls in the way", marksTool: "Mark unbuilt places",
+  wallsOn: n => `Hid ${n} ${n === 1 ? "wall or ceiling" : "walls and ceilings"} in the way. The video still shows them.`, wallsNone: "On. No wall is in the way from here.", wallsOff: "Showing every wall. From outside they can cover the scene.", marksOn: "Places where nothing was built are grey. The video does not show this.", marksOff: "Grey is off. Places where nothing was built are black.",
   why: "First picked because: ", range: (a, b) => `Only ${a} to ${b} can be used, so the nearest value was taken.`, badNumber: "Type a number.", oldPic: "Earlier scene", filmOld: "Drawing the small pictures again. The faint ones show the earlier scene.", filmOff: "The small pictures show the earlier scene.",
   pending: "You are writing a request. Go on", remove: n => `Delete ${n}`, removeWarn: n => `${n} applied ${n === 1 ? "request" : "requests"}: only the record goes, the scene stays. It cannot be taken out alone afterwards.`, removeYes: "Delete anyway", removed: n => `Deleted ${n} ${n === 1 ? "request" : "requests"}.`, removeUndo: "Undo", inCode: "In the code",
   keep: "Apply", decline: "Don’t apply", okay: "OK", takeOut: "Take out", keepAll: n => `Apply ${n} selected`, keepNone: "Select what to apply", pickAll: "Select all", pickNone: "Select none", applying: "Merging and checking…", pickOne: n => `Select ${n}`, doneHead: n => `Finished requests (${n})`, steps: "Progress",
@@ -83,13 +86,14 @@ const EN = {
   kept: n => `Applied ${n}. The video changes after the next full render.`, overlaps: l => `Request ${l} overlaps with a change applied first. Your agent will fit it again.`, tookOut: "Only that request was taken out.", declined: "Not applied. You can still apply it under Finished requests.",
   "undo-overlaps": "Later changes touch the same code, so this one cannot be taken out alone. Send a request asking to remove it.", "too-many-notes": "Up to 20 requests can be open. Check the answers you have first.", "note-gone": "That request is finished already.",
   share: (n, of) => n === of ? n.toLocaleString() : `${n.toLocaleString()} of ${of.toLocaleString()}`,
-  focus: "Go to the selection, or see everything (F)", walls: "Hide walls and ceilings in the way", marks: "Show places where nothing was built in grey",
+  focus: "Goes to the selected object (F)", walls: "Hide walls and ceilings in the way", marks: "Show places where nothing was built in grey",
   partsHead: "Scene", showAll: "Show all", hide: "Hide", unhide: "Show", closer: "Go closer", where: n => `${n} ${n === "1" ? "object" : "objects"}`, line: (f, l) => `${f} line ${l}`,
   play: "Play", pause: "Pause", rough: "Rough preview", sharp: "Sharp picture", drawing: "Drawing the characters…", void: n => `(${n}% empty)`, without: "Left out from this side: ", effects: { steam: "steam", pour: "pouring", lines: "wires" },
   way: "Camera path", wayLead: "Drag a point: the way bends only up to the points next to it. Seen from above, its height stays; the blue arrow of a picked point changes the height.", wayHint: "Click a point on the path. The small picture at the bottom left is what the video shows.", wayPoint: (n, t) => `Point ${n}, ${t}`,
   wayZoom: "Zoom", wayAdd: "Add a point at this moment", wayDrop: "Remove point", wayCalm: "Put this point back", ways: "Versions", wayFirst: "First path", wayNow: "Being changed", waySaved: t => `Saved ${t}`, wayOther: "Path saved now", wayInUse: "in use", wayUse: "Use this path", wayGuest: n => `Showing “${n}”. Nothing is changed yet.`, wayAim: "Looks here", wayPeek: "Video", wayBig: "Show the video picture large, in ASCII", wayMoved: n => n ? `${n} ${n === 1 ? "point" : "points"} changed` : "back to the first path", wayNone: "The way of the camera could not be read in time, so it cannot be changed here.",
   wayPlay: "Play as in the video", wayBack: "Back to the path",
-  foundLead: "What your agent saw in the scene you saved. Click a time to play that part.", foundOld: "The scene has changed since. This is about the scene before that.", foundBusy: "Your agent is looking at the scene you saved.", foundHead: "Suggestions", foundNew: "Your agent has reviewed the scene. See Review.",
+  foundAsks: ["Review now", "Waiting for the review…", "Reviewing…"], foundWaits: "You asked for a review. The AI starts soon.", foundQueue: "The review starts when the present request is done.", foundDirty: "Changes you have not saved are not part of the review. Save them first.",
+  foundLead: "Press [Review now], or save a change to the camera or the scene: the AI looks at the whole video and suggests what would make it better. Click a time to play that part.", foundOld: "The scene has changed since. This is about the scene before that.", foundBusy: "The AI is reviewing the scene you saved.", foundHead: "What the AI suggests", foundNew: "The AI has reviewed the scene. See “AI review”.",
   tipTry: "Try it", tipPlay: "Play", tipBack: "Undo", tipOn: "You are trying this. Save it if you like it.", tipSaved: "This is saved.", tipLocked: "This value cannot be changed in the scene as it is.", span: (a, b) => a === b ? `${a} s` : `${a}–${b} s`,
   axis: { X: "From the right", "-X": "From the left", Y: "From behind", "-Y": "From the front", Z: "From above", "-Z": "From below" }, gridShort: (c, r) => `${c} by ${r} characters.`, trail: "The preview leaves out the motion trail.",
   savedRender: "Saved. Play it here right away; the finished video changes with the next full render.", differs: "Locked, the code and the render disagree: ",
@@ -467,7 +471,7 @@ function load(next) {
   const at = frame ?? state.moments[Math.floor(state.moments.length * .7)];
   savedFor = null; put("photo", null);
   film(); look.on ? clock(look.when) : moment(at);
-  $("mend").hidden = $("mend").previousElementSibling.hidden = !state.live;
+  $("boxtool").hidden = !state.live;
   if (look.on) { look.sceneKey = null; look.when = Math.min(look.when, state.frames); fetchSpace().then(() => ascii(0)); }
   if (look.on && !state.live) tab(false);
   if (first) memo.show();
@@ -566,7 +570,7 @@ addEventListener("keydown", e => {
 });
 addEventListener("beforeunload", e => { if (dirty() && !saving || memo.busy === "send" || $("memotext").value.trim()) e.preventDefault(); });
 
-for (const [id, t] of [["lead", T.lead], ["reset", T.undoAll], ["restyle", T.restyle], ["fit", T.fit], ["mend", T.mend]]) $(id).textContent = t;
+for (const [id, t] of [["lead", T.lead], ["reset", T.undoAll], ["restyle", T.restyle], ["fit", T.fit]]) $(id).textContent = t;
 for (const [id, t] of [["undo", T.undo], ["redo", T.redo], ["in", T.zoomIn], ["out", T.zoomOut]]) { $(id).title = t; $(id).setAttribute("aria-label", t); }
 $("real").title = T.real; $("scrub").setAttribute("aria-label", T.time); $("film").setAttribute("aria-label", T.time); $("views").setAttribute("aria-label", T.view);
 addEventListener("DOMContentLoaded", () => { keys(); poll(); });
