@@ -91,6 +91,13 @@ class Blender:
         p.unlink()
         return data
 
+    def stop(self):
+        """For another thread: whoever waits for an answer gets a BlenderError at once. The next open() starts anew."""
+        p = self.process
+        if p:
+            p.kill()
+            p.wait()
+
     def close(self):
         p, self.process, self.key = self.process, None, None
         if p:

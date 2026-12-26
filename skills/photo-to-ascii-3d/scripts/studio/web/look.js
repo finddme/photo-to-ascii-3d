@@ -245,7 +245,7 @@ async function watch(from = 1, to = 0, guest = null, name = "") {  // through th
 function bar() {                                                // the buttons above say what is on the screen
   const free = look.on && !look.own, ascii = !look.on || look.mode === "ascii", set = (box, name, v) => { for (const b of $(box).children) { const on = b.dataset[name] === v; b.setAttribute("aria-checked", on); b.tabIndex = on ? 0 : -1; } };
   set("cams", "cam", free ? "free" : "video"); set("modes", "mode", ascii ? "ascii" : "solid"); set("views", "view", look.on ? "now" : view); $("views").hidden = $("viewtag").hidden = look.on || !state || view === "now" && !dirty(); $("modes").hidden = !look.on; $("marks").hidden = !free || !ascii; $("walls").hidden = !free;
-  if (free || !ascii) look.slim = false; $("space").classList.toggle("slim", look.slim); $("lookdock").hidden = !free; $("tree").hidden = !look.on || look.slim;      // the list would push the picture aside
+  if (free || !ascii) look.slim = false; $("space").classList.toggle("slim", look.slim); { const [x, y, w, h] = look.slim ? crop() : []; $("gl").style.clipPath = look.slim ? `inset(${y}px calc(100% - ${x + w}px) calc(100% - ${y + h}px) ${x}px)` : ""; } $("lookdock").hidden = !free; $("tree").hidden = !look.on || look.slim;      // the list would push the picture aside
 }
 async function cam(v) {
   memo.close(); hint(""); play(false);

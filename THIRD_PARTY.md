@@ -9,6 +9,14 @@ font, used to draw the characters. Its license is next to it in
 [`dejavu-LICENSE.txt`](skills/photo-to-ascii-3d/assets/fonts/dejavu-LICENSE.txt).
 Source: https://dejavu-fonts.github.io/
 
+### Pretendard (SIL Open Font License 1.1)
+
+`skills/photo-to-ascii-3d/scripts/studio/web/Pretendard-*.subset.woff2` are the
+regular, medium and semibold subsets of Pretendard 1.3.9 as published, unchanged,
+used for the studio page. The license is next to them in
+[`Pretendard-LICENSE.txt`](skills/photo-to-ascii-3d/scripts/studio/web/Pretendard-LICENSE.txt).
+Source: https://github.com/orioncactus/pretendard
+
 ## Downloaded at setup, not bundled
 
 - **Blender 5.2 LTS** (GPL-2.0-or-later), from download.blender.org, checksum

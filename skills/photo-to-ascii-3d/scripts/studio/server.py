@@ -6,6 +6,7 @@ Only this machine may talk to it: it listens on 127.0.0.1, checks Host and Origi
 The token is written into the page itself, so the plain address always works. Another web site cannot read it: the
 browser refuses to hand it a page of this origin, and a foreign Host or Origin gets nothing.
 """
+import contextlib
 import hashlib
 import hmac
 import json
@@ -27,8 +28,14 @@ WEB = Path(__file__).resolve().parent / "web"
 STATIC = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"), "/space.js": ("space.js", "text/javascript"),
           "/look.js": ("look.js", "text/javascript"), "/memo.js": ("memo.js", "text/javascript"), "/way.js": ("way.js", "text/javascript"), "/chat.js": ("chat.js", "text/javascript"), "/review.js": ("review.js", "text/javascript"), "/film.js": ("film.js", "text/javascript"), "/split.js": ("split.js", "text/javascript"), "/style.css": ("style.css", "text/css")}
 LOCAL = {"127.0.0.1", "localhost"}
+STATIC |= {f"/{n}": (n, "font/woff2") for n in (f"Pretendard-{w}.subset.woff2" for w in ("Regular", "Medium", "SemiBold"))}
 MAX_BODY, MAX_NOTE = 64 * 1024, 1024 * 1024               # a note lists the objects it is about
 IDLE = 30 * 60
+
+
+class Interrupted(Exception):
+    """A comparison gave way to something the user asked for. The page asks for it again."""
+    code, detail = "interrupted", ""
 
 
 class Studio:
@@ -36,8 +43,9 @@ class Studio:
 
     def __init__(self, open_project, path, run):
         self.open_project, self.path, self.run = open_project, Path(path).resolve(), run
-        self.reloading, self.drawing, self.ticket_lock = threading.Lock(), threading.Lock(), threading.Lock()
+        self.reloading, self.drawing, self.ticket_lock = threading.RLock(), threading.RLock(), threading.Lock()      # taken in this order
         self.tickets, self.revision, self.error = {}, 1, None
+        self.comparing, self.comparing_lock = None, threading.Lock()      # the comparison being drawn: {"ahead": nobody looks at it yet, "stop"}
         self.trial, self.trial_of = None, None          # the draft being looked at
         self.seen = None
         self.project = open_project(self.path)
@@ -70,7 +78,9 @@ class Studio:
 
     def refresh(self):
         """studio.json written again, a finished `run.py test`, or a full render that ended or began (that deletes the frames of the last one)."""
-        with self.reloading:
+        if not self.reloading.acquire(blocking=False):  # it is being read, or a comment is going in: the last good state will do
+            return
+        try:
             now = self._signs()
             if now == self.seen or now[0] is None or now[1] is None and self.seen[1] and (now[0], now[2]) == (self.seen[0], self.seen[2]):      # a test is being made
                 return
@@ -85,6 +95,8 @@ class Studio:
                 self.revision += 1
             except Exception as e:                      # keep showing the last good state
                 self.error = str(e)
+        finally:
+            self.reloading.release()
 
     def state(self):
         self.refresh()
@@ -94,7 +106,7 @@ class Studio:
         """work(project), or None when a newer request of this kind came in while this one waited."""
         with self.ticket_lock:
             mine = self.tickets[kind] = self.tickets.get(kind, 0) + 1
-        with self.drawing:
+        with self._first(ahead_only=True):
             if mine != self.tickets[kind]:
                 return None
             return work(self.project)
@@ -106,10 +118,45 @@ class Studio:
         with self.drawing:
             return self.project.still(kind, frame)
 
+    @contextlib.contextmanager
+    def _first(self, ahead_only=False):
+        """Draw now. A comparison that is being drawn (`ahead_only`: one that nobody looks at yet) gives way instead of
+        being waited for: that can take half a minute."""
+        while not self.drawing.acquire(timeout=.1):
+            with self.comparing_lock:
+                c = self.comparing
+                if c and (c["ahead"] or not ahead_only):
+                    c["stop"] = True
+                    for p in (self.trial,) if ahead_only else (self.trial, self.project):      # the project's own Blender is wanted next: let it finish
+                        if p and getattr(p, "blender", None):
+                            p.blender.stop()
+        try:
+            yield
+        finally:
+            self.drawing.release()
+
     def alone(self, work):
-        """Something that must happen, however busy it is."""
-        with self.drawing:
+        """Something the user asked for."""
+        with self._first():
             return work(self.project)
+
+    def compare(self, n, ahead=False):
+        """Before and after of comment n."""
+        def trial():
+            if c["stop"]:
+                raise Interrupted
+            return self.draft(n)
+        with self.drawing:
+            c = self.comparing = {"ahead": ahead, "stop": False}
+            try:
+                return self.project.review(n, trial)
+            except Exception:
+                if c["stop"]:
+                    raise Interrupted from None
+                raise
+            finally:
+                with self.comparing_lock:
+                    self.comparing = None
 
     def verdict(self, ids, word):
         """End comments. applied and undone change the scene. -> state, with `overlaps`: those that did not fit."""
@@ -127,11 +174,11 @@ class Studio:
                     if self.trial_of and self.trial_of[0] in ids:
                         self._end_trial()
             return {**self.state(), "overlaps": []}
-        with self.drawing:
+        with self.reloading, self._first():             # until the new scene is the open one: else a waiting picture would have Blender build the old one again
             p = self.project
             for n in ids:
                 notes.may(p.out, n, word)
-            bad = {n: why for n, why in p.merge(ids if word == "applied" else ids[::-1], word == "undone").items() if why is not None}
+            bad = {n: why for n, why in p.merge(ids if word == "applied" else ids[::-1], word == "undone", self.trial).items() if why is not None}
             if word == "undone" and len(bad) == len(ids):
                 raise notes.NoteError("undo-overlaps")
             for n in ids:
@@ -139,9 +186,9 @@ class Studio:
                     notes.judge(p.out, n, word)
             if self.trial_of and self.trial_of[0] in ids:
                 self._end_trial()
-        if len(bad) < len(ids):
-            self.seen = (0, 0, 0)                          # read again even within one tick of the file's clock
-            self.refresh()
+            if len(bad) < len(ids):
+                self.seen = (0, 0, 0)                          # read again even within one tick of the file's clock
+                self.refresh()
         if word == "applied":
             for n, why in bad.items():
                 self.alone(lambda p: p.rebase(n, why))
@@ -234,7 +281,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; "
-                         "img-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+                         "img-src 'self' blob:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
         try:
             self.end_headers()
             self.wfile.write(body)
@@ -333,7 +380,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/more":
             return self._answer(lambda: s.more(d.get("id"), d.get("text")))
         if path == "/api/review":
-            return self._answer(lambda: s.alone(lambda p: p.review(d.get("id"), lambda: s.draft(d.get("id")))))
+            return self._answer(lambda: s.compare(d.get("id"), bool(d.get("ahead"))))
         if path == "/api/note-picture":
             return self._answer(lambda: s.project.note_picture(d.get("id"), d.get("kind"), d.get("step")))
         if path == "/api/ask-review":

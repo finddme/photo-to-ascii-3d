@@ -749,18 +749,22 @@ class Project:
                 ast.parse(out[p])
         return out
 
-    def _builds(self, texts):
-        """Merged code can fit together and still not run: have Blender try it. -> RENDER as the scene now has it, or None."""
+    def _builds(self, texts, ready=None):
+        """Merged code can fit together and still not run: have Blender try it. -> RENDER as the scene now has it, or None.
+        ready: the draft that was compared last. When that is the very same scene, its Blender has it built: take that one."""
         if not self.blender:
             return None
         code, scene = texts[self.m["code"]], texts[self.m["scene"]]
         if self.m["code"] != self.m["scene"]:
             return None
         self.groups, self.members, self.made = [], [], []
-        self.blender.open(knobs.fingerprint(scene) + knobs.fingerprint(code), scene, self.m["scene"])
+        key = knobs.fingerprint(scene) + knobs.fingerprint(code)
+        if ready and ready.blender and ready.blender.key == key:
+            self.blender, ready.blender = ready.blender, self.blender
+        self.blender.open(key, scene, self.m["scene"])
         return self.blender.hello["render"]
 
-    def merge(self, ids, back=False):
+    def merge(self, ids, back=False, ready=None):
         """Take comments into the scene, in this order. -> {id: None, or why it could not go in}. Nothing is written when none could."""
         with self.lock:
             texts = start = {p: p.read_bytes().decode("utf-8") for p in self.files_of_scene()}
@@ -773,7 +777,7 @@ class Project:
                 except (merge.Overlap, manifest.ManifestError, SyntaxError) as e:
                     wrong[n] = str(e)
             try:
-                render = self._builds(texts) if went else None
+                render = self._builds(texts, ready) if went else None
             except BlenderError as first:               # find out which one breaks it
                 texts, tried = start, went
                 went = []

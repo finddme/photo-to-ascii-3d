@@ -55,7 +55,6 @@ const memo = {
   /* ---- the side panel ---- */
 
   sides(dirty = $("diff").hidden ? 0 : 1) {
-    document.body.dataset.side = memo.at;
     const ready = memo.live().filter(n => n.status === "replied").length, all = memo.live().length;
     if (!$("sides").firstChild) for (const v of ["wishes", "values", "camera", "found"]) { const b = make("button"); b.type = "button"; b.dataset.side = v; b.setAttribute("role", "radio"); b.addEventListener("click", () => memo.side(v)); $("sides").append(b); }
     for (const b of $("sides").children) {
@@ -188,7 +187,7 @@ const memo = {
   },
   async look(n) {                                                // what changed: ready at once, or drawn anew when the scene has moved on since
     const key = memo.key(n); if (memo.info[key] || memo.drawing === key) return; memo.drawing = key;
-    try { memo.info[key] = await api("/api/review", { id: n.id }); memo.last.set(n.id, key); } catch (e) { memo.bad.add(key); if (memo.open === n.id) memo.failed = say(e); }
+    try { memo.info[key] = await api("/api/review", { id: n.id, ahead: memo.open !== n.id }); memo.last.set(n.id, key); } catch (e) { if (e.code !== "interrupted") { memo.bad.add(key); if (memo.open === n.id) memo.failed = say(e); } }
     if (memo.drawing === key) memo.drawing = false; memo.list();
   },
   close(quiet) { if (memo.open === null) return; memo.open = memo.step = null; memo.diff = false; if (!quiet) memo.list(); },

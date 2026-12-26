@@ -295,8 +295,8 @@ function knob(k) {
 
 function put(name, blob) {
   if (url[name]) URL.revokeObjectURL(url[name]);
-  if (name === "now" && blob) createImageBitmap(blob).then(b => { $("glow").getContext("2d").drawImage(b, 0, 0, 24, 15); b.close(); }).catch(() => {});      // its light on the wall behind it
   url[name] = blob ? URL.createObjectURL(blob) : "";
+  if (name === "now" && blob) createImageBitmap(blob).then(b => { $("glow").getContext("2d").drawImage(b, 0, 0, 24, 15); b.close(); }).catch(() => {});      // its light, for the glass to show
   return Promise.all([...document.querySelectorAll(`img[data-pic=${name}]`)].map(i => {
     if (!blob) { i.removeAttribute("src"); return null; }
     i.src = url[name];
@@ -383,7 +383,7 @@ function viewAs(next) {
 }
 
 /* every pane shows the same part of the picture; the photo fills the same room. Two pictures stand close together. */
-const EDGE = 20, DOCK = 20, PHOTO = 168;                       // room for the frame round a picture; the small photo stands beside it when that fits
+const EDGE = 12, DOCK = 12, PHOTO = 168;                       // room for the frame round a picture; the small photo stands beside it when that fits
 function room() { const p = $("panes").firstChild; return [Math.max(40, p.clientWidth - EDGE * 2), Math.max(40, p.clientHeight - EDGE - DOCK)]; }
 const fitScale = () => { const [w, h] = room(); return Math.min(w / state.size[0], h / state.size[1]); };
 const scale = () => zoom || fitScale();
