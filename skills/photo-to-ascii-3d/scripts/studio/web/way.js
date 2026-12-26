@@ -10,7 +10,7 @@ const way = {
   slope(h0, h1, d0, d1) { if (d0 * d1 <= 0) return 0; const a = 2 * h1 + h0, b = h1 + 2 * h0; return (a + b) / (a / d0 + b / d1); },
   edit(keys, t) {                                               // -> { move, aim, zoom, dist } at time t
     if (!keys.length) return { move: [0, 0, 0], aim: [0, 0, 0], zoom: 1, dist: 1 };
-    const flat = k => [...k.move, ...k.aim, k.zoom, k.dist], n = keys.length, P = state.frames / state.fps; let p = keys.map(k => [k.t, flat(k)]), v;
+    const flat = k => [...k.move, ...k.aim, k.zoom, k.dist], P = state.frames / state.fps; if (state.loop && keys.at(-1).t - keys[0].t > P - 1e-3) keys = keys.slice(0, -1); const n = keys.length; let p = keys.map(k => [k.t, flat(k)]), v;
     if (state.loop && n > 1) { t = (t % P + P) % P; p = Array.from({ length: n + 4 }, (_, j) => { const i = j - 2, w = Math.floor(i / n), q = p[i - w * n]; return [q[0] + P * w, q[1]]; }); }
     if (t <= p[0][0]) v = p[0][1]; else if (t >= p.at(-1)[0]) v = p.at(-1)[1]; else {
       const i = p.findLastIndex(q => q[0] <= t), [t0, a] = p[i], [t1, b] = p[i + 1], h = t1 - t0, u = (t - t0) / h, before = p[i - 1], after = p[i + 2];

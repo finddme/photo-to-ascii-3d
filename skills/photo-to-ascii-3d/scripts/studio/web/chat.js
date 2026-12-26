@@ -131,7 +131,7 @@ const talk = {
     }
     const body = talk.body(n), reply = body.at(-1)?.classList.contains("reply") ? body.pop() : null, acts = talk.acts(n), i = memo.info[memo.key(n)], pc = v => (v * 100).toFixed(v < .1 ? 1 : 0); col.append(...body);
     if (!chat) { const b = make("button", "", T.fold); b.type = "button"; b.dataset.f = "h"; b.setAttribute("aria-expanded", true); b.addEventListener("click", () => memo.pick(null)); acts.append(b); }
-    const with_ = memo.open === n.id && n.changed && i && i.outside !== null ? make("p", "with", i.picked || n.box ? i.outside < .0005 ? T.outsideNone : T.outside(pc(i.outside)) : T.whole(pc(i.inside))) : null;
+    const with_ = memo.open === n.id && n.changed && i && i.outside !== null ? make("p", "with", i.picked || n.box ? i.outside < .0005 ? T.outsideNone : T.outside(pc(i.outside)) : i.inside < .0005 ? "" : T.whole(pc(i.inside))) : null;      // steam and the like are not counted: no "0.0%" for them
     if (!reply) { if (acts.firstChild) col.append(acts); return li; }
     const card = make("div", "card"); if (n.changed || !chat) card.append(make("em", "", T.status[n.status])); card.append(reply); if (with_) card.append(with_); if (acts.firstChild) card.append(acts); col.append(card); return li;
   },
@@ -139,7 +139,7 @@ const talk = {
     const d = found.data, out = [], line = (at, ...what) => { const li = make("li", "sys"); li.append(...what); out.push({ at, el: li }); };
     if (d?.last && !d.last.old) { const b = make("button", "link", T.foundOpen); b.type = "button"; b.addEventListener("click", () => memo.side("found")); line(d.last.at, make("p", "", T.foundChat), b); }
     if (d?.busy) line(Infinity, make("p", "", T.foundBusy), ...talk.work(talk.live(0).filter(s => s.at >= d.since), { id: 0 }, true));
-    if (d?.waiting) line(Infinity, make("p", "", T.foundWaits));
+    if (d?.waiting) line(Infinity, make("p", "", memo.listening === "busy" ? T.foundQueue : T.foundWaits));
     const v = video.data; if (v && video.going(v)) line(Infinity, ...video.lines(v).filter(Boolean).map(t => make("p", "", t))); else if (v?.state === "done" && v.at) line(v.at, make("p", "", T.makeDone(v.file)));
     const s = memo.sending; if (s) { const b = make("div", "mine"); b.append(make("p", "", s.text), make("small", "", T.sending)); const li = make("li", "sendline"); li.append(b); out.push({ at: Infinity, el: li }); }
     return out;

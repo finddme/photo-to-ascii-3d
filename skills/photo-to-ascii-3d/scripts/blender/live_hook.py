@@ -8,6 +8,7 @@ answer per stdout line starting with @@. Big answers are files in WORK_DIR. Ends
 
     {"op": "space", "frame": F}   shapes, colours and places of everything that renders -> space.json + space.bin
     {"op": "pose", "frame": F}    only what moved -> pose.bin
+    {"op": "extras", "frame": F, "camera": [keys]}     what `update` says about steam, pouring and wires at that frame
     {"op": "render", "frame": F, "camera": [keys of campath.py], "view": null | {"eye", "quat", "vfov"}, "cols", "rows", "cell", "sub", "samples",
      "hide": [object numbers]}    the passes the converter reads -> N.exr
 
@@ -342,6 +343,16 @@ def render(q):
         scenekit.edited.back()
 
 
+def extras(q):
+    try:
+        info = pose(q["frame"], q.get("camera"))
+        scenekit.edited.put(ready["scene"].camera)
+        bpy.context.view_layer.update()
+        return {"extras": (info() if callable(info) else info) or {}}
+    finally:
+        scenekit.edited.back()
+
+
 def path_of_camera(budget=2.5):
     """The camera over the whole piece, at 9 moments, then at those between them, as often as there is time.
     `dist`: how far away the thing in the middle of its picture is, null when nothing is there."""
@@ -363,6 +374,8 @@ def path_of_camera(budget=2.5):
 def handle(q):
     if q["op"] == "render":
         return render(q)
+    if q["op"] == "extras":
+        return extras(q)
     pose(q["frame"])
     if q["op"] == "space":
         make_space()

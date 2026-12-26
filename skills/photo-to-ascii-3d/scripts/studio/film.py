@@ -51,7 +51,7 @@ def seconds(out, frames):
 
 def _asked(out):
     log = session.events(out)
-    i = max((i for i, e in enumerate(log) if e.get("event") == "render"), default=-1)
+    i = session.asked(log, "render")
     return i, session.moment(log[i]) if i >= 0 else 0
 
 
@@ -85,3 +85,9 @@ def ask(out, now):
     """The user wants the video of the scene as it is saved. Once is enough while it is on its way."""
     if now["state"] not in ("waiting", "busy"):
         session.record(out, {"event": "render"})
+
+
+def cancel(out, now):
+    """The user does not want it any more. The agent stops the render; frames made so far stay until the next one."""
+    if now["state"] in ("waiting", "busy"):
+        session.record(out, {"event": "cancel", "what": "render"})

@@ -251,7 +251,7 @@ async function cam(v) {
   memo.close(); hint(""); play(false);
   if (v === "free") {
     if (way.on) return look.own ? way.back() : undefined;
-    if (!look.on) { await tab(true); if (!S()?.head) return; modeOf(look.liked); }
+    if (!look.on) { const opened = tab(true); for (const b of $("cams").children) b.setAttribute("aria-checked", b.dataset.cam === "free"); await opened; if (!S()?.head) return bar(); modeOf(look.liked); }
     if (look.own) { free(() => {}); } return;
   }
   if (!look.on) return; if (!way.on) return tab(false); home();
@@ -267,7 +267,7 @@ function shortcut(key) {                                        // keys that wor
   if (!state.live) return;
   if (key === "0") cam(isFree() ? "video" : "free"); else if (key === "z") mode(!look.on || look.mode === "ascii" ? "solid" : "ascii"); else if (key === "p") memo.side(memo.at === "camera" ? "values" : "camera"); else if (key === "b") box(); else if (key === " ") toggle();
 }
-function toggle() { if (!look.on) return watch(frame); memo.close(); play(); }
+function toggle() { if (!look.on) return watch(frame).then(() => { if (look.playing) hint(T.playHint, 7000); }); memo.close(); play(); }
 async function box() {                                          // draw a box: on the video when that is on the screen, else on the free view
   if (look.on && look.tool === "box") { pickTool("orbit"); return unbox(); }
   memo.close(); play(false); if (memo.at === "camera") await memo.side("wishes"); look.came = !look.on; if (!look.on) { await tab(true); if (!S()?.head) return; modeOf("ascii"); }
@@ -292,7 +292,7 @@ async function tab(on, trial) {
   play(false); if (on) look.own = true; look.on = on; document.body.classList.toggle("looking", on);
   $("panes").hidden = $("dock").hidden = on; $("space").hidden = !on; if (!on) look.slim = false; bar();
   keys(); facts(); if (!trial) memo.close(true); memo.show();
-  if (!on) { way.off(); pickTool("orbit"); memo.leave(); $("picked").hidden = true; look.turn++; clearTimeout(look.soon); $("film").hidden = false; moment(look.when); layout(); draw(); return; }
+  if (!on) { way.off(); pickTool("orbit"); memo.leave(); $("picked").hidden = true; look.turn++; clearTimeout(look.soon); $("film").hidden = false; moment(look.when); layout(); if (pictured.frame !== frame) late("now", T.drawing1); draw(); return; }
   if (!glReady()) { cover(T.noGL); return; }
   if (look.busy) cover(T.opening);                                // it is being fetched already
   look.when = frame; clock(frame); marks0(); await fetchSpace(); ascii(0);
@@ -348,7 +348,7 @@ function pickTool(t) { look.tool = t; hint(t === "box" ? T.boxHint : ""); if (t 
   $("unhide").addEventListener("click", () => { S().hidden.clear(); marks(); paint(); ascii(); });
   $("pickfocus").addEventListener("click", focus); $("pickfocus").title = T.focus; $("pickwhere").addEventListener("click", () => { const on = $("pickcodes").hidden; $("pickcodes").hidden = !on; $("pickwhere").setAttribute("aria-expanded", on); }); $("pickhide").addEventListener("click", () => veil(S().selected));
   for (const [id, t] of [["focus", T.allTip], ["walls", T.walls], ["marks", T.marks]]) { $(id).title = t; $(id).append(make("span", "", T[id === "focus" ? "allTool" : id + "Tool"])); }
-  for (const [id, t] of [["treehead", T.partsHead], ["unhide", T.showAll], ["pickfocus", T.closer], ["pickwhere", T.inCode], ["viewtag", T.view], ["retry", T.again]]) $(id).textContent = t;
+  for (const [id, t] of [["treehead", T.partsHead], ["unhide", T.showAll], ["pickfocus", T.closer], ["pickwhere", T.inCode], ["viewtag", T.view], ["retry", T.retry]]) $(id).textContent = t;
   new ResizeObserver(() => { if (look.on) { paint(); if (look.mode === "ascii") ascii(300); } }).observe($("space"));
 
   const WALK = { w: [0, 1, 0], s: [0, -1, 0], a: [-1, 0, 0], d: [1, 0, 0], e: [0, 0, 1], q: [0, 0, -1] };

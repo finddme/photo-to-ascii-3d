@@ -195,6 +195,7 @@ const memo = {
     const n = memo.get(memo.open), ready = n && n.changed, k = n ? memo.step ?? (ready ? null : n.steps.findLastIndex(s => s.picture && !s.old)) : null, step = n && k !== null && k >= 0 ? n.steps[k] : null;
     const on = !!n && !memo.trial && !memo.draft && !!(step?.picture || ready && n.status !== "applied"), mine = memo.shown = {};
     $("review").hidden = !on; $("dock").hidden = look.on || on; if (!on) return;
+    memo.stack();
     const known = step || memo.info[memo.key(n)], was = !known && memo.pics.has(memo.last.get(n.id) + "|after|") ? memo.last.get(n.id) : null, at = " " + seconds(n.frame); $("wastag").textContent = `${T.wasTag}${at} (${known ? T.zoomHint : was ? T.redrawing : T.wasEarly})`; $("istag").textContent = step ? memo.step === null ? `${T.soFar}: ${step.text}` : step.text : (memo.diff ? T.diffTag : T.isTag) + at + (was ? ` (${T.redrawing})` : "");
     const put = async (img, url) => { const u = await url; if (mine === memo.shown && u && img.src !== u) img.src = u; return u; };
     $("review").classList.toggle("again", !!was); $("wait").hidden = !!known || !!was && !memo.failed; $("wait").textContent = memo.failed || T.reviewing;
@@ -204,6 +205,10 @@ const memo = {
     put($("was"), known && !step ? memo.pic(n, "before") : memo.pic({ ...n, again: "early" + n.again }, "before")); if (known) put($("is"), step ? memo.pic(n, "step", k + 1) : memo.pic(n, memo.diff ? "changed" : "after"));
   },
 
+  stack() {                                                      // side by side or one above the other: whichever shows the two pictures larger
+    const w = $("port").clientWidth - 32, h = $("port").clientHeight - 32, i = $("is").naturalWidth ? $("is") : $("was"), a = i.naturalWidth ? i.naturalWidth / i.naturalHeight : state.size[0] / state.size[1];      // of a free view: the shape of the window it was made in
+    $("review").classList.toggle("stack", Math.min(w / a, (h - 16) / 2) > Math.min((w - 16) / 2 / a, h));
+  },
   zoom(k, x = .5, y = .5, dx = 0, dy = 0) {                     // both pictures together; x, y: the point that stays, as a share of one of them
     const z = memo.z || { k: 1, x: 0, y: 0 }, to = Math.min(8, Math.max(1, k)), m = (to - 1) / 2, f = to / z.k, fit = v => Math.min(m, Math.max(-m, v));
     memo.z = { k: to, x: fit((z.x - (x - .5)) * f + (x - .5) + dx), y: fit((z.y - (y - .5)) * f + (y - .5) + dy) };
@@ -261,6 +266,8 @@ $("memohead").textContent = T.memoHead; $("wishyes").textContent = T.removeYes; 
   r.addEventListener("pointermove", e => { if (!held) return; const [f] = [$("is").parentNode.getBoundingClientRect()]; memo.zoom(memo.z?.k || 1, .5, .5, (e.clientX - held.clientX) / f.width, (e.clientY - held.clientY) / f.height); held = e; });
   r.addEventListener("lostpointercapture", () => { held = null; }); r.addEventListener("dblclick", () => memo.zoom(1));
 })();
+for (const i of ["was", "is"]) $(i).addEventListener("load", () => memo.stack());
+new ResizeObserver(() => $("review").hidden || memo.stack()).observe($("port"));
 $("reviewend").title = T.closeReview; $("reviewend").setAttribute("aria-label", T.closeReview);
 $("memotext").setAttribute("aria-label", T.memoAsk); $("aimoff").title = T.unpick; $("aimoff").setAttribute("aria-label", T.unpick);
 $("followoff").addEventListener("click", () => { const f = memo.follow(); if (f) memo.loose = f.id + "|" + f.replied; memo.close(true); memo.list(); $("memotext").focus(); }); $("followoff").textContent = T.followOff;

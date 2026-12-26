@@ -456,7 +456,8 @@ class Project:
             finally:
                 path.unlink(missing_ok=True)
             render.update(cols=q["cols"], rows=q["rows"], sub=q["sub"])
-            per, off = {**self.per, f: {**(self.per.get(f, {}) if own else {}), **got["extras"]}}, []
+            per, off = b.past(q["camera"]), []
+            per[f] = got["extras"]
             if not own:                                 # opening and closing fades would only leave the picture dark
                 render.update(reveal=0, fade_out=0)
                 keep = [e for e in render.get("emitters", []) if e["kind"] == "snow"]     # the others are tied to the original camera

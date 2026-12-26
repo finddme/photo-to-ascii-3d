@@ -197,12 +197,21 @@ class Studio:
     def live(self, d):
         """A step of the agent, from the hook in Claude Code. Shown only while it is at something of this studio."""
         out = self.project.out
+        notes.sign(out)
         self.mirror.take(d, [s["id"] for s in notes.listing(out) if s["status"] in ("read", "working")], review.current(out)["busy"])
 
     def film(self):
         """The user pressed "Make the video": the agent does it, unless the studio is making one from the passes there are."""
         if self.job_state["state"] != "running":
             film.ask(self.project.out, self.project.state()["film"])
+        return self.state()
+
+    def cancel(self, what):
+        """The user takes back what a button asked of the agent."""
+        if what == "render":
+            film.cancel(self.project.out, self.project.state()["film"])
+        elif what == "review":
+            review.cancel(self.project.out)
         return self.state()
 
     def more(self, n, text):
@@ -387,6 +396,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._answer(lambda: review.ask(s.project.out) or s.state())
         if path == "/api/film":
             return self._answer(s.film)
+        if path == "/api/cancel":
+            return self._answer(lambda: s.cancel(d.get("what")))
         if path == "/api/verdict":
             return self._answer(lambda: s.verdict(d.get("ids"), d.get("verdict")))
         if path == "/api/restyle":

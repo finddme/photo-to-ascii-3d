@@ -33,9 +33,9 @@ const found = {
     const d = found.data; if (!d || !state) return;
     const now = JSON.stringify([d, values, state.camera, state.knobs, saving, found.asking, memo.listening, memo.live().some(talk.at)]); if (now === found.drawn) return; found.drawn = now;
     const r = d.last, button = (cls, text, act) => { const b = make("button", cls, text); b.type = "button"; b.addEventListener("click", act); return b; };
-    const waits = d.waiting || found.asking, helping = memo.live().some(talk.at), deaf = d.waiting && !memo.listening && !helping, tell = waits ? deaf ? T.deaf : helping ? T.foundQueue : "" : dirty() && !d.busy ? T.foundDirty : "";
+    const waits = d.waiting || found.asking, helping = memo.live().some(talk.at) || memo.listening === "busy", deaf = d.waiting && !memo.listening && !helping, tell = waits ? deaf ? T.deaf : helping ? T.foundQueue : "" : dirty() && !d.busy ? T.foundDirty : "";
     tip("foundlead", d.busy ? T.foundBusy : r?.old ? T.foundOld : T.foundLead, d.busy || r?.old); $("foundlead").classList.toggle("bad", !!r?.old && !d.busy);
-    $("foundask").textContent = d.busy ? T.foundAsks[2] : waits ? T.foundAsks[1] : T.foundAsks[0]; $("foundask").disabled = d.busy || waits;
+    $("foundask").textContent = d.busy ? T.foundAsks[2] : waits ? T.foundAsks[1] : T.foundAsks[0]; $("foundask").disabled = d.busy || waits; $("foundoff").hidden = !(d.busy || d.waiting);
     $("foundnote").textContent = tell; $("foundnote").hidden = !tell; $("foundnote").classList.toggle("bad", !!deaf); found.work();
     for (const id of ["foundtext", "founditems", "foundtips"]) $(id).hidden = !r; $("foundhead").hidden = !r?.suggest.length; if (!r) return;
     $("foundhead").textContent = T.foundHead; $("foundtext").textContent = r.text; $("found").classList.toggle("old", r.old || d.busy);
@@ -55,3 +55,4 @@ const found = {
   },
 };
 $("foundask").addEventListener("click", () => found.ask());
+$("foundoff").textContent = T.foundOff; $("foundoff").addEventListener("click", async () => { try { found.told((await api("/api/cancel", { what: "review" })).review); $("foundask").focus(); } catch (e) { note("found", say(e)); setTimeout(() => note("found", ""), 8000); } });

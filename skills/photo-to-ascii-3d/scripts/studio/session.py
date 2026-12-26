@@ -49,6 +49,12 @@ def moment(event):
         return 0
 
 
+def asked(log, what):
+    """Index of the last time the user pressed that button, -1 when never or when they took it back since."""
+    i = max((i for i, e in enumerate(log) if e.get("event") == what), default=-1)
+    return -1 if any(e.get("event") == "cancel" and e.get("what") == what for e in log[i + 1:]) else i
+
+
 def paths(out, now, most=12):
     """The camera paths there have been, oldest first: [{"at": seconds or None for the first, "keys"}]. `now` is among them."""
     saves = [(e, c) for e in events(out) if e.get("event") == "save" for c in e.get("changed", []) if c.get("id") == "@camera"]

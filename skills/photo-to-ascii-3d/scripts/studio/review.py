@@ -99,6 +99,12 @@ def ask(out):
         session.record(out, {"event": "review"})
 
 
+def cancel(out):
+    now = current(out)
+    if now["busy"] or now["waiting"]:
+        session.record(out, {"event": "cancel", "what": "review"})
+
+
 def current(out):
     """For the page. old: the scene was changed after the agent looked. waiting: the user asked for a review and the agent has
     not read that yet. busy: it has read that, or the last save, and may be looking since `since`."""
@@ -106,7 +112,9 @@ def current(out):
     last = max((i for i, e in enumerate(log) if e.get("event") in CHANGES), default=-1)
     old = bool(got) and last >= got["event"]
     due = last if last >= 0 and log[last]["event"] == "save" and log[last].get("next") == "render" and (not got or old) else -1
-    asked = max((i for i, e in enumerate(log) if e.get("event") == "review"), default=-1)
+    asked = session.asked(log, "review")
+    if any(e.get("event") == "cancel" and e.get("what") == "review" for e in log[due + 1:]):
+        due = -1                                         # also takes back the look after a save
     if not got or asked >= got["event"]:
         due = max(due, asked)
     seen = (_read(Path(out) / "studio" / "read.json") or {}).get("events", 0)

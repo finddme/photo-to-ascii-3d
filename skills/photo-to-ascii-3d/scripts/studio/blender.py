@@ -19,13 +19,23 @@ class BlenderError(Exception):
         self.detail = detail
 
 
+class _Past(dict):
+    def __init__(self, blender, camera):
+        super().__init__()
+        self.blender, self.camera = blender, camera
+
+    def __missing__(self, frame):
+        self[frame] = self.blender.ask(op="extras", frame=frame, camera=self.camera)["extras"]
+        return self[frame]
+
+
 class Blender:
     OPEN, ANSWER = 180, 90                              # seconds to wait before giving up
 
     def __init__(self, exe, hook):
         self.exe, self.hook = exe, Path(hook)
         self.process = self.key = self.dir = None
-        self.hello = {}
+        self.hello, self._past = {}, None
 
     def open(self, key, source, scene):
         """Have the code `source` of the file `scene` built and waiting. `key` tells whether it is the same scene.
@@ -33,6 +43,7 @@ class Blender:
         if self.process and self.process.poll() is None and self.key == key:
             return False
         self.close()
+        self._past = None
         self.dir = Path(tempfile.mkdtemp(prefix="studio-"))
         code = self.dir / "scene.py"
         code.write_text(source, encoding="utf-8")
@@ -83,6 +94,13 @@ class Blender:
         except (OSError, AttributeError):
             pass                                        # it has died: the reader says so below
         return self._answer(self.ANSWER)
+
+    def past(self, camera):
+        """-> {frame: what the scene says about its effects there}. Steam shows where its source was and how much it gave
+        some frames ago, so those are asked for, of the scene that is open, when they are needed."""
+        if self._past is None or self._past.camera != camera:
+            self._past = _Past(self, camera)
+        return self._past
 
     def take(self, name):
         """Read an answer file and delete it."""

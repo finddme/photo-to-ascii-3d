@@ -22,7 +22,7 @@ container (`/work/out/...`): the same files are in the mounted folder.
 
 ## 1. Pick the values
 
-1. Put `sheet.png`, `color.png` and the photo next to each other. Write down
+1. Put `sheet.png`, `color.png` and the photo next to each other (no photo: judge the frames alone, by what they are meant to show). Write down
    what disappoints most, in the order a viewer would notice it.
 2. For each point find the one number or colour that changes it. Take 3 to 6.
    A value whose effect cannot be seen is left out.
@@ -50,8 +50,8 @@ container (`/work/out/...`): the same files are in the mounted folder.
 
 - Write `title`, `label`, `why` and the part labels in the user's language.
   `why` says what you see in the picture, not what the number does. After the
-  user saved another number, the page shows it as the first reason; write it again
-  when you look at the new frames, or empty it when the point is settled.
+  user saved another number, the page shows it as the reason from before the change; leave it while the
+  studio is open, and write it again when you open the studio the next time.
 - Paths stay inside the folder of `studio.json`. `photo` is optional.
 - `target`, shown at once: `RENDER.` + `exposure` `gamma` `floor` `saturation`
   `edge_min` `crease_min` `crease` `gap` `gap_rel` `glint_at` `fog` `dust`
@@ -77,7 +77,7 @@ Start the server in the background and give the user the address. Then start
 `studio-wait` in the background as well: when it ends you are called back.
 Start it again after each round, until it says `"studio": "closed"`. If your
 environment does not call you back, run it in the foreground (it simply blocks;
-`--limit 300` ends it after five minutes with no events), or run
+`--limit 100` ends it after that many seconds with no events; keep it below the time limit of your shell), or run
 `studio-wait --limit 1` when the user says they are done.
 
 The user talks to you on the page. What you write and do while a request is open appears there as it
@@ -104,7 +104,7 @@ A change with the id `@camera` is the camera path: the user dragged points of it
 (the "Camera" tab). It stands in the code as `RENDER["camera"]`, one
 line per point, and `render_all` lays it over the camera that `update` places:
 `move` is metres added to its place, `aim` metres added to the point it looks at
-(`dist` metres ahead), `zoom` a factor for the lens. A row of zeros keeps the
+(`dist` metres ahead), `zoom` a factor for the lens. In a scene that loops the end is the start again, so a row there is left out. A row of zeros keeps the
 original there. After the test frames look at the moments of the moved points and
 between them: does the camera pass through a pillar or a branch, does the subject
 leave the picture, does a surface that carries the photo smear from the new side,
@@ -115,6 +115,8 @@ adds to it: read both together, and set `"camera": []` only when the user agrees
 To move the camera yourself for a request, change `update` or these rows in your copy.
 The tab lists every path that was saved, and the scene's own; the user can play an
 older one and go back to it. That too comes as a `save` with `@camera`.
+
+Before the long work after a save, run `studio-wait --limit 1` once: the user often presses "Make video" right after saving, and then the video comes first.
 
 Put what you found on the page with `studio-review`, not only in the chat. Until
 then the page says that you are looking. Look at the whole video, not only at what was
@@ -185,8 +187,8 @@ the difference over the scene when the user applies it.
    `now-color.png` Blender's own colours (judge a hue there: in characters a
    bright surface washes out to white, so lower its glow before you change the
    colour again), `video-0060.png` a moment of the video. `changed_inside` and
-   `changed_outside` are the shares (0 to 1) of characters that changed in and
-   outside what was picked; `in_the_video` is false when the user stood somewhere
+   `changed_outside` are the shares (0 to 1) of characters on surfaces that changed in and
+   outside what was picked (steam, snow, pouring and wires are not counted: look at the pictures); `in_the_video` is false when the user stood somewhere
    else than the camera of the video. When `camera.original` is false and the change cannot be
    seen in the video, say so in the reply.
 7. If a `code` text in `parts` or a knob's constant no longer matches the
@@ -201,21 +203,23 @@ the difference over the scene when the user applies it.
    things from the same object: make both, and say in each reply that only one
    of them can be applied as it is.
 
-Do not run `run.py test` for a request that is not applied: it draws the scene,
-not your copy.
+Do not run `run.py test scene.py` for a request that is not applied: it draws the scene,
+not your copy; `studio-look --frames` shows moments of the copy. To try values for a suggestion, copy `scene.py` to
+another name next to it, run `test` on that with another `--out`, and delete both afterwards.
 
 To ask back, or when nothing needs changing, use `studio-reply` with the
 question and leave the copy alone; the page shows it as an answer. The user
 then sends a new request.
 
 The words of the page itself are English, or Korean when the user chose that under [?]. What you write there
-(answers, steps, reviews, names in `studio.json`) is in the language the user writes in. After a mere button press
+(answers, steps, reviews, names in `studio.json`) is in the language the user writes in now; names already in `studio.json` stay as they are when the user switches. After a mere button press
 (`save`, `review`, `render`) take it from `their_last_words` of the event; without it, from your talk with them in Claude Code.
 
 | Event | What it means and what to do |
 |---|---|
 | `review` | the user pressed "Request review" (tab "AI Review"). As after a `save`: look at the whole video as the scene is saved now, with new test frames when `scene.py` is newer than they are, and send `studio-review`, also when nothing is wrong. Requests that are open come first |
-| `render` | the user pressed "Make video" at the top of the page, saw how long it takes and confirmed: that is the yes of gate B for the scene as it is saved. Check that no other render writes into the folder, start `run.py render scene.py --out out` in the background, and run `studio-wait` again at once: the page counts the frames in `out/passes` itself. Open requests go on meanwhile and are not part of the video. When the render has ended, look at frames of the mp4 and tell the user. The previous mp4 is kept in `out/studio/history`. If the render fails, say so in the chat: the page only notices after 30 minutes without a new frame |
+| `render` | the user pressed "Make video" at the top of the page, saw how long it takes and confirmed: that is the yes of gate B for the scene as it is saved. Check that no other render writes into the folder, start `run.py render scene.py --out out` in the background, and run `studio-wait` again at once: the page counts the frames in `out/passes` itself. Open requests go on meanwhile and are not part of the video. When the render has ended, look at a few of the pictures in `out/frames`, spread over the video. The page says by itself that the video is ready; send a `studio-review` when you see something wrong in it. The previous mp4 is kept in `out/studio/history`. If the render fails, say so with `studio-review` (`text` alone): the page only notices after 30 minutes without a new frame |
+| `cancel` | the user took back a button press; `what` is `review` or `render`. Stop that work: for a render end the process you started, and nothing else. Send no review |
 | `applied` | the change is in `scene.py` now. Make test frames again, but only once: when no request is open any more (none with you, none waiting for the user), or the user says they are done. `run.py test scene.py --out out --frames 1,60,120`, with the frame numbers that `out/test/frames` has now. Look at `sheet.png` and `color.png`: requests that were fine alone can clash together. The page reads the new frames by itself |
 | `declined` | not wanted; the scene never had it. The user can still apply it later. If it was the last open one and others were applied, the test frames are due now |
 | `undone` | taken out of the scene again. Other applied changes stay. Test frames again, as above |
@@ -229,7 +233,7 @@ The user can also delete a request. An open one ends as `withdrawn`, `declined` 
 Before and after are always shown on the scene as it is now, with your draft laid over it.
 
 A closed request takes no more replies. If a declined change needs another try and
-the user has not said what was wrong, ask in the chat.
+the user has not said what was wrong, wait for their next message.
 
 The page shows how much changed outside what the user picked. A light, a
 shadow or a colour that several objects share does that; mention it in the

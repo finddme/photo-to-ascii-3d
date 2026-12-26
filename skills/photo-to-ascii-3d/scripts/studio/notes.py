@@ -3,6 +3,7 @@ container and the agent outside it. Every file has one writer, so nothing has to
 
     session.json          events, in order (studio)          read.json    how many of them the agent has seen (wait)
     open.json             touched while the studio runs      listening    touched while the agent waits
+    handed                touched when the agent took something, and at every sign of it since
     notes/0001/note.json  one comment, with the pictures and was/, the code it starts from (studio)
               /draft/     a copy of the code for this comment alone: the agent edits here, never the scene itself
               /steps.json what the agent is doing, with pictures in steps/ (step, look)
@@ -25,6 +26,7 @@ from pathlib import Path
 from studio import manifest, session
 
 BEAT, GONE = 2, 15                                      # seconds between signs of life, and when they count as missing
+AT_WORK = 10 * 60                                       # seconds without a sign for which an agent that took something still counts as there
 MAX_OPEN, SHOWN = 20, 30                                # comments open at once; closed ones the page still lists
 WORDS = {"applied", "declined", "withdrawn", "closed"}  # how a comment ends. An applied one can later be `undone`
 
@@ -50,9 +52,9 @@ def _now():
     return time.strftime("%Y-%m-%dT%H:%M:%S")
 
 
-def _alive(path, now=None):
+def _alive(path, now=None, gone=GONE):
     try:
-        return (now or time.time()) - Path(path).stat().st_mtime < GONE
+        return (now or time.time()) - Path(path).stat().st_mtime < gone
     except OSError:
         return False
 
@@ -249,7 +251,16 @@ def gone(out):
 
 
 def listening(out):
-    return _alive(Path(out) / "studio" / "listening")
+    """True: the agent waits for the user. "busy": it took something and is still at it, so it will see the rest later."""
+    home = Path(out) / "studio"
+    return _alive(home / "listening") or ("busy" if _alive(home / "handed", gone=AT_WORK) else False)
+
+
+def sign(out):
+    """The agent did something while it was at work."""
+    handed = Path(out) / "studio" / "handed"
+    if handed.exists():
+        handed.touch()
 
 
 # ---------------------------------------------------------------- the agent's side: run.py studio-wait, -step, -look, -reply
@@ -259,6 +270,7 @@ THEN = {"note": "Edit only the files in `edit` (a copy for this request). Say wh
         "save": "The user wrote these values to the code. Keep them. next=render: the scene changed, make test frames again, look at the whole video (light, colours, framing, motion, not only what was saved), and show what you found, with suggestions to try, with run.py studio-review {path} FILE.",
         "review": "The user asks you to review the scene as it is saved now. If scene.py is newer than the test frames, make them again first. Look at the whole video (light, colours, framing, motion, what the photo has and the scene lacks), then show what you found, with suggestions to try, with run.py studio-review {path} FILE, also when nothing is wrong.",
         "render": "The user pressed \"Make video\" and was told how long it takes: this is their yes to the full render of the scene as it is saved (gate B). Check that no other render writes into the same folder, start `run.py render SCENE --out OUT` in the background, and run studio-wait again at once: the page counts the frames by itself. When the render has ended, look at frames of the video and tell the user. Requests that are open do not have to wait for it, and are not part of it.",
+        "cancel": "The user took back what they had asked for (`what`). review: stop looking and send nothing. render: stop the render if you started it (end that process only), and tell the user briefly in Claude Code that it stopped. Then run studio-wait again.",
         "applied": "The user took your change into the scene. When no request is open any more, make test frames again (run.py test, same frames as before).",
         "declined": "The user did not want this change; the scene never had it. Nothing to undo. If no request is open now and others were applied, make test frames.",
         "closed": "The user read your answer.", "withdrawn": "The user took the request back: stop working on it.",
@@ -272,12 +284,17 @@ def wait(path, limit=None):
     out = manifest.load(path)["out"]
     home, start = out / "studio", time.time()
     seen_open = False
+    (home / "handed").unlink(missing_ok=True)
     while True:
         _beat(home / "listening")
         events, seen = session.events(out), (_read(home / "read.json") or {}).get("events", 0)
         if len(events) > seen:
             fresh = [_told(out, path, e) for e in events[seen:]]
+            for i, e in enumerate(fresh):
+                if e["event"] in ("render", "review") and any(x["event"] == "cancel" and x.get("what") == e["event"] for x in fresh[i:]):
+                    e["then"] = "Already taken back: nothing to do."
             _write(home / "read.json", {"events": len(events)})
+            _beat(home / "handed")
             (home / "listening").unlink(missing_ok=True)
             print(json.dumps({"studio": "open" if _alive(home / "open.json") else "closed", "events": fresh,
                               "still_open": [s["id"] for s in listing(out) if s["status"] in ("read", "working")]}, ensure_ascii=False, indent=2))
@@ -354,6 +371,7 @@ def step(path, n, text, picture=None):
         entry["picture"] = f"{len(log) + 1:03d}.jpg"
         (d / "steps" / entry["picture"]).write_bytes(picture)
     _write(d / "steps.json", [*log, entry])
+    sign(d.parents[2])
     return 0
 
 
@@ -386,6 +404,7 @@ def reply(path, n, text):
     if not changed and any((d / "was" / kept(path.parent, p)).read_bytes() != p.read_bytes() for p in {m["scene"], m["code"], path}) and not session.count_since(m["out"], n):
         raise SystemExit(f"not sent: the scene itself was edited, not the copy for this request. Put the change into {d / 'draft'} and the scene back as it was.")
     _write(d / "reply.json", {"text": text.strip(), "changed": changed, "at": _now(), "time": time.time()})
+    sign(m["out"])
     print(f"request {n}: " + ("the studio now shows before and after. " if changed else "sent as an answer (nothing was changed). ")
           + "Next open request, or wait for the user with: run.py studio-wait " + path.name)
     return 0

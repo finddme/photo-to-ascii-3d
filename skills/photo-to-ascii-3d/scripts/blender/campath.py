@@ -34,6 +34,8 @@ def at(keys, t, period=0.0):
     if not keys:
         return NONE
     pts = [(k["t"], _flat(k)) for k in keys]
+    if period and pts[-1][0] - pts[0][0] > period - 1e-3:       # the end of a loop is its start again: the first key counts
+        pts.pop()
     if period and len(pts) > 1:
         t %= period
         n = len(pts)

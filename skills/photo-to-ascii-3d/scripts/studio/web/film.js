@@ -3,7 +3,7 @@
    changed, lets the studio do it), and then shows how far it is. */
 
 const video = {
-  data: null, asking: false,
+  data: null, asking: false, sure: false,
 
   told(d) {                                                     // from every look at the server's state
     const was = video.data; video.data = d; if (JSON.stringify(d) === JSON.stringify(was)) return;
@@ -18,7 +18,7 @@ const video = {
 
   lines(d) {
     const quick = state.restyle, open = memo.live().length;
-    if (d.state === "waiting") return [memo.listening || memo.live().some(talk.at) ? T.makeWaits : T.deaf];
+    if (d.state === "waiting") return [memo.live().some(talk.at) || memo.listening === "busy" ? T.makeQueue : memo.listening ? T.makeWaits : T.deaf];
     if (d.state === "busy") return [d.ready ? d.ready < d.frames ? T.makeAt(d.ready, d.frames) : T.makeLast : T.makeBusy, d.left ? T.makeLeft(video.long(d.left)) : ""];
     return [d.state === "stopped" ? T.makeStopped : "", d.fresh ? T.makeFresh(d.file) : "", quick ? T.makeQuick : d.seconds ? T.makeTime(video.long(d.seconds)) : T.makeUnknown, dirty() ? T.makeDirty : "", open ? T.makeOpen(open) : ""];
   },
@@ -28,9 +28,14 @@ const video = {
     if ($("maker").hidden) return;
     $("makerhead").textContent = T.makeHead((state.frames / state.fps).toFixed(state.frames % state.fps ? 1 : 0), state.frames);
     $("makertext").replaceChildren(...(job ? [T.running] : video.lines(d)).filter(Boolean).map(t => make("p", "", t)));
-    $("makego").hidden = $("makeno").hidden = going || job; $("makego").disabled = video.asking; $("makego").textContent = video.asking ? T.sending : T.makeGo;
+    $("makego").hidden = going || job; $("makeno").hidden = job; $("makeno").textContent = !going ? T.drop : video.sure ? T.makeSure : T.makeStop; $("makego").disabled = video.asking; $("makego").textContent = video.asking ? T.sending : T.makeGo;
   },
-  open(on = $("maker").hidden) { $("maker").hidden = !on; $("make").setAttribute("aria-expanded", on); video.show(); if (on && !$("makego").hidden) $("makego").focus({ preventScroll: true }); },
+  async no() {                                                  // before the start: never mind. After it: take it back, asked twice once frames are there
+    if (!video.going(video.data)) { video.open(false); return $("make").focus(); }
+    if (video.data.state === "busy" && !video.sure) { video.sure = true; return video.show(); }
+    video.sure = false; try { video.told((await api("/api/cancel", { what: "render" })).film); } catch (e) { note("make", say(e)); setTimeout(() => note("make", ""), 8000); } video.open(false); $("make").focus();
+  },
+  open(on = $("maker").hidden) { video.sure = false; $("maker").hidden = !on; $("make").setAttribute("aria-expanded", on); video.show(); if (on && !$("makego").hidden) $("makego").focus({ preventScroll: true }); },
   async go() {
     if (video.asking) return; video.asking = true; video.show();
     try {
@@ -40,7 +45,7 @@ const video = {
     video.asking = false; video.show();
   },
 };
-$("make").addEventListener("click", () => video.open()); $("makego").addEventListener("click", () => video.go()); $("makeno").addEventListener("click", () => { video.open(false); $("make").focus(); });
+$("make").addEventListener("click", () => video.open()); $("makego").addEventListener("click", () => video.go()); $("makeno").addEventListener("click", () => video.no());
 $("maker").addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); video.open(false); $("make").focus(); } });
 addEventListener("pointerdown", e => { if (!e.target.closest("#maker, #make")) video.open(false); }, true);
-$("make").textContent = T.make; $("makeno").textContent = T.drop;
+$("make").textContent = T.make;
