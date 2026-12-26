@@ -41,6 +41,43 @@ def events(out):
         return []
 
 
+def moment(event):
+    """Seconds since 1970 of an event. Older logs have only the text, in the time zone of the studio."""
+    try:
+        return event.get("time") or time.mktime(time.strptime(event["at"], "%Y-%m-%dT%H:%M:%S"))
+    except (KeyError, ValueError):
+        return 0
+
+
+def paths(out, now, most=12):
+    """The camera paths there have been, oldest first: [{"at": seconds or None for the first, "keys"}]. `now` is among them."""
+    saves = [(e, c) for e in events(out) if e.get("event") == "save" for c in e.get("changed", []) if c.get("id") == "@camera"]
+    got = [{"at": None, "keys": saves[0][1]["before"] if saves else now}]
+    for e, c in saves:
+        got = [g for g in got if g["at"] is None or g["keys"] != c["after"]]        # saved again: the later time counts
+        if c["after"] != got[0]["keys"]:
+            got.append({"at": moment(e), "keys": c["after"]})
+    if all(g["keys"] != now for g in got):              # changed by a request, or by hand
+        got.append({"at": 0, "keys": now})
+    return got[:1] + got[1:][-most:]
+
+
+def reasons(out, knobs, first):
+    """Which `why` was written about another value than the one there is now. first(knob): the oldest value known.
+    -> {id of the knob}. A `why` written anew counts from then on."""
+    p = Path(out) / "studio" / "reasons.json"
+    try:
+        old = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        old = {}
+    now = {k["id"]: old[k["id"]] if old.get(k["id"], {}).get("why") == k["why"] else {"why": k["why"], "value": k["value"] if k["id"] in old else first(k)}
+           for k in knobs if k["value"] is not None}
+    if now != old:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        write_atomic(p, json.dumps(now, ensure_ascii=False, indent=1) + "\n")
+    return {k["id"] for k in knobs if k["id"] in now and now[k["id"]]["value"] != k["value"]}
+
+
 def count(out):
     return len(events(out))
 
@@ -48,7 +85,7 @@ def count(out):
 def count_since(out, n):
     """How often the studio itself wrote the scene since comment n was sent (or sent back)."""
     log = events(out)
-    at = max((i for i, e in enumerate(log) if e.get("event") in ("note", "overlap") and e.get("id") == n), default=-1)
+    at = max((i for i, e in enumerate(log) if e.get("event") in ("note", "overlap", "more") and e.get("id") == n), default=-1)
     return sum(e.get("event") in ("save", "applied", "undone") for e in log[at + 1:])
 
 
@@ -56,5 +93,5 @@ def record(out, event):
     p = Path(out) / "studio" / "session.json"
     p.parent.mkdir(parents=True, exist_ok=True)
     log = events(out)
-    log.append({"at": time.strftime("%Y-%m-%dT%H:%M:%S"), **event})
+    log.append({"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "time": round(time.time(), 1), **event})
     write_atomic(p, json.dumps({"events": log}, ensure_ascii=False, indent=2) + "\n")

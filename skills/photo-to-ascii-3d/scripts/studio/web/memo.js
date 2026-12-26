@@ -4,11 +4,11 @@
    Uses app.js, look.js and space.js. */
 
 const memo = {
-  draft: null, items: [], listening: false, open: null, checked: new Set(), trial: null, diff: false, step: null, busy: "", pics: new Map(), info: {}, at: "values", told1: false,
+  draft: null, items: [], listening: false, open: null, checked: new Set(), trial: null, diff: false, step: null, busy: "", pics: new Map(), info: {}, at: "wishes", loose: "", told1: false, all: [], trash: null, drawing: false, asking: false,
 
-  of: () => memo.trial ? { values: {}, draft: memo.trial } : { values: changed() },     // what the server should draw
+  of: () => memo.trial ? { values: {}, draft: memo.trial } : { values: { ...changed(), ...(way.guest ? { "@camera": way.guest } : {}) } },     // what the server should draw
   get: id => memo.items.find(n => n.id === id),
-  live: () => memo.items.filter(n => ["sent", "read", "working", "replied"].includes(n.status)),
+  live: () => memo.items.filter(n => ["sent", "read", "working"].includes(n.status) || n.status === "replied" && n.changed),
 
   /* ---- the box ---- */
 
@@ -20,7 +20,7 @@ const memo = {
   },
   release() {
     const [x0, y0, x1, y1] = memo.line || [0, 0, 0, 0]; memo.line = null;
-    if (x1 - x0 < 6 || y1 - y0 < 6 ) { boxed(); return; }
+    if (x1 - x0 < 6 || y1 - y0 < 6 ) { boxed(); hint(look.own ? T.boxMiss : T.boxHint); return; }
     const s = S(), [x, y, w, h] = rect(), { found, seen, area, empty } = s.within(x0, y0, x1, y1), by = new Map();
     for (const [i, [here, all]] of found) {
       const g = s.head.members[i]; if (!by.has(g)) by.set(g, { g, objects: [], px: 0, on: false });
@@ -29,7 +29,7 @@ const memo = {
     const parts = [...by.values()].sort((a, b) => b.px - a.px).filter(p => p.objects.length || p.px > area * .02).slice(0, 12);
     for (const p of parts) { p.on = p.objects.length > 0 && (p.px > seen.get(p.g) * .3 || p.objects.some(i => found.get(i)[0] > area * .05)); if (!p.objects.length) p.objects = p.all; }     // a part that stands mostly inside, or a single thing that fills a good piece of the box
     if (parts.length && !parts.some(p => p.on) && empty < .5) parts[0].on = true;
-    memo.start({ box: [(x0 - x) / w, (y0 - y) / h, (x1 - x) / w, (y1 - y) / h].map(v => Math.min(1, Math.max(0, v))), parts, empty });
+    pickTool("orbit"); memo.start({ box: [(x0 - x) / w, (y0 - y) / h, (x1 - x) / w, (y1 - y) / h].map(v => Math.min(1, Math.max(0, v))), parts, empty });
   },
   start(d) {
     S().selected = null; marks();
@@ -39,26 +39,38 @@ const memo = {
     const g = S().selected; if (g === null || memo.trial) return;
     memo.start({ box: null, empty: 0, parts: [{ g, on: true, objects: S().head.members.flatMap((m, i) => m === g ? [i] : []) }] });
   },
-  drop() { if (memo.draft) { memo.draft = null; note("memo", ""); outline(); memo.show(); } },
+  add(g) {                                                       // a click while writing: that part belongs to the request too
+    const d = memo.draft, p = d.parts.find(p => p.g === g); if (p) p.on = !p.on; else d.parts.unshift({ g, on: true, objects: S().head.members.flatMap((m, i) => m === g ? [i] : []) });
+    outline(); memo.side("wishes"); memo.show(); $("memoparts").children[d.parts.findIndex(p => p.g === g)]?.scrollIntoView({ block: "nearest" });
+  },
+  remap(before) {                                                // the scene was built again while a request is being written
+    S().chosen = null; const d = memo.draft; if (!d || !before) return; const names = S().head.groups.map(g => g.label), of = (h, g) => h.members.flatMap((m, i) => m === g ? [i] : []);
+    d.parts = d.parts.flatMap(p => { const g = names.indexOf(before.groups[p.g].label); if (g < 0) return []; const was = of(before, p.g), now = of(S().head, g); return [{ ...p, g, objects: was.length === now.length ? p.objects.map(i => now[was.indexOf(i)]) : now }]; });
+    outline(); memo.show();
+  },
+  drop() { if (memo.draft) { memo.draft = null; note("memo", ""); outline(); memo.show(); unbox(); } },
 
   /* ---- the side panel ---- */
 
   sides(dirty = $("diff").hidden ? 0 : 1) {
     const ready = memo.live().filter(n => n.status === "replied").length, all = memo.live().length;
-    if (!$("sides").firstChild) for (const v of ["values", "wishes", "found"]) { const b = make("button"); b.type = "button"; b.dataset.side = v; b.setAttribute("role", "radio"); b.addEventListener("click", () => memo.side(v)); $("sides").append(b); }
+    if (!$("sides").firstChild) for (const v of ["wishes", "values", "camera", "found"]) { const b = make("button"); b.type = "button"; b.dataset.side = v; b.setAttribute("role", "radio"); b.addEventListener("click", () => memo.side(v)); $("sides").append(b); }
     for (const b of $("sides").children) {
-      const v = b.dataset.side, n = v === "wishes" ? all : 0, on = v === memo.at;
-      b.replaceChildren(T.sides[v], ...(n ? [make("b", ready ? "ready" : "", String(n))] : v === "values" && dirty || v === "found" && found.news ? [make("b", "dot" + (v === "found" ? " ready" : ""))] : []));
+      const v = b.dataset.side, n = v === "wishes" ? all : 0, path = v === "camera" && state && bent(), on = v === memo.at;
+      b.replaceChildren(T.sides[v], ...(n ? [make("b", ready ? "ready" : "", String(n))] : v === "values" && dirty > (state && bent() ? 1 : 0) || path || v === "found" && found.news ? [make("b", "dot" + (v === "found" ? " ready" : ""))] : []));
       b.setAttribute("aria-checked", on); b.tabIndex = on ? 0 : -1;
     }
-    $("values").hidden = memo.at !== "values"; $("wishes").hidden = memo.at !== "wishes"; $("found").hidden = memo.at !== "found"; $("sides").lastChild.hidden = !found.data?.last && !found.data?.busy;
+    $("values").hidden = memo.at !== "values"; $("camera").hidden = memo.at !== "camera"; $("foot").hidden = memo.at !== "values" && memo.at !== "camera"; $("pending").hidden = !memo.draft && !$("memotext").value.trim() || memo.at === "wishes"; $("wishes").hidden = memo.at !== "wishes"; $("found").hidden = memo.at !== "found"; $("sides").lastChild.hidden = !found.data?.last && !found.data?.busy;
   },
-  side(v) { memo.at = v; if (v === "found") found.read(); memo.sides(); },
+  async side(v) {
+    const was = memo.at; memo.at = v; if (v !== was) $("after").textContent = ""; if (v !== was && v !== "wishes") memo.close(); if (v === "found") found.read(); memo.sides(); if (v === was) return;
+    if (was === "camera") await way.exit(); if (v === "camera" && memo.at === v) await way.enter();
+  },
   title() { const n = memo.live().filter(x => x.status === "replied").length; document.title = (n ? `(${n}) ` : "") + state.title + " – Studio"; },
 
   show() {                                                      // the form for a new request
     const d = memo.draft;
-    $("memo").hidden = !(d && look.on); if (look.on && S()?.head) marks();
+    $("memotop").hidden = !d; $("memotext").placeholder = d ? T.memoAsk : T.talkAsk; if (look.on && S()?.head) marks();
     if (d) {
       $("memolead").hidden = !d.box; $("memolead").textContent = d.parts.length ? T.memoLead : T.memoEmpty;
       $("memoparts").hidden = !d.parts.length;
@@ -67,83 +79,56 @@ const memo = {
         c.type = "checkbox"; c.checked = p.on; c.addEventListener("change", () => { p.on = c.checked; outline(); });
         l.append(c, make("span", "", g.label), make("small", "", T.share(p.objects.length, g.count))); li.append(l); return li;
       }));
-      $("memosend").textContent = memo.busy === "send" ? T.sending : T.send; $("memosend").disabled = !!memo.busy || !$("memotext").value.trim();
     }
+    $("memosend").textContent = memo.busy === "send" ? T.sending : T.send; $("memosend").disabled = !!memo.busy || !$("memotext").value.trim();
     memo.list();
   },
 
   list() {
-    const live = memo.live(), done = memo.items.filter(n => !live.includes(n)).reverse(), waiting = live.some(n => n.status !== "replied"), working = live.some(n => n.status === "working" || n.status === "read");
-    const deaf = waiting && !working && !memo.listening;
-    $("wishhint").hidden = !!memo.draft && !live.length; $("wishhint").classList.toggle("bad", deaf);
-    $("wishhint").textContent = deaf ? T.deaf : memo.fresh ? T.hintSent : live.length ? "" : T.hintNone; if (!$("wishhint").textContent) $("wishhint").hidden = true;
-    $("wishlist").replaceChildren(...live.map(memo.row));
-    $("wishdone").hidden = !done.length; $("wishdone").firstElementChild.textContent = T.doneHead(done.length); $("wishdone").lastElementChild.replaceChildren(...done.map(memo.row));
-    const can = live.filter(n => n.apply), on = can.filter(n => memo.checked.has(n.id));
-    $("wishbar").hidden = can.length < 2 && !on.length || !!memo.draft;
-    $("wishall").textContent = on.length === can.length && can.length ? T.pickNone : T.pickAll; $("wishapply").disabled = !on.length || !!memo.busy;
-    $("wishapply").textContent = memo.busy === "applied" ? T.applying : on.length ? T.keepAll(on.length) : T.keepNone;
-    memo.sides(); if (state) memo.title(); memo.compare();
+    const live = memo.live(), waiting = live.some(n => n.status === "sent"), working = live.some(talk.at), deaf = waiting && !working && !memo.listening;
+    $("wishhint").textContent = deaf ? T.deaf : memo.items.length ? "" : T.hintNone; $("wishhint").hidden = !$("wishhint").textContent; $("wishhint").classList.toggle("bad", deaf);
+    const some = memo.items.filter(n => memo.checked.has(n.id)), on = some.filter(n => n.apply), can = memo.items.filter(n => n.apply && n.status === "replied"), all = can.length && can.every(n => memo.checked.has(n.id));
+    $("wishbar").hidden = !some.length || memo.asking; $("wishask").hidden = !memo.asking;
+    $("wishall").textContent = all ? T.pickNone : T.pickAll; $("wishall").hidden = can.length < 2; $("wishapply").disabled = !on.length || !!memo.busy; $("wishapply").hidden = !on.length;
+    $("wishdrop").disabled = !!memo.busy; $("wishdrop").textContent = T.remove(some.length); $("wishapply").textContent = memo.busy === "applied" ? T.applying : T.keepAll(on.length);
+    const f = memo.follow(); $("follow").hidden = !f; if (f) $("followtext").textContent = T.follow(f.id);
+    talk.draw(); memo.sides(); if (state) memo.title(); memo.compare();
   },
-
-  row(n) {
-    const li = make("li", "wish " + n.status + (memo.open === n.id ? " open" : "")), top = make("div", "wishtop"), head = make("button", "wishhead"), live = memo.live().includes(n);
-    head.type = "button"; head.setAttribute("aria-expanded", memo.open === n.id); head.dataset.id = n.id;
-    head.append(make("i", "", String(n.id)), make("span", "", n.text), make("em", "", T.status[n.status === "replied" && !n.changed ? "answered" : n.status]));
-    head.addEventListener("click", () => memo.pick(memo.open === n.id ? null : n.id));
-    if (n.apply && live) { const c = make("input"); c.type = "checkbox"; c.checked = memo.checked.has(n.id); c.setAttribute("aria-label", T.pickOne(n.id)); c.addEventListener("change", () => { c.checked ? memo.checked.add(n.id) : memo.checked.delete(n.id); memo.list(); }); top.append(c); }
-    top.append(head); li.append(top);
-    const last = n.steps.at(-1); if (n.status === "working" && last && memo.open !== n.id) li.append(make("p", "wishnow", last.text));
-    if (memo.open === n.id) li.append(memo.body(n));
-    return li;
-  },
-
-  body(n) {                                                     // one opened request: how it went, the answer, what to do with it
-    const el = make("div", "wishbody"), acts = make("div", "acts"), add = (text, act, go) => { const b = make("button", go ? "go" : "", text); b.type = "button"; b.disabled = !!memo.busy; b.addEventListener("click", act); acts.append(b); return b; };
-    if (n.again && ["sent", "read", "working"].includes(n.status)) el.append(make("p", "again", T.again));
-    if (n.reply) el.append(make("p", "reply", n.reply));
-    const i = memo.info[memo.key(n)], pc = v => (v * 100).toFixed(v < .1 ? 1 : 0);
-    if (n.changed && i && i.outside !== null) el.append(make("p", "", i.picked || n.box ? i.outside < .0005 ? T.outsideNone : T.outside(pc(i.outside)) : T.whole(pc(i.inside))));
-    if (n.apply) add(memo.busy === "applied" ? T.applying : T.keep, () => memo.judge([n.id], "applied"), true);
-    if (n.status === "replied") n.changed ? add(T.decline, () => memo.judge([n.id], "declined")) : add(T.okay, () => memo.judge([n.id], "closed"), true);
-    if (n.undo) add(T.takeOut, () => memo.judge([n.id], "undone"));
-    if (n.apply) {
-      if (i && i.outside !== null && memo.trial !== n.id) add(memo.diff ? T.diffOff : T.diffOn, () => { memo.diff = !memo.diff; memo.step = null; memo.list(); });
-      if (state.live) add(memo.trial === n.id ? T.compare : T.walk, () => memo.trial === n.id ? memo.leave() : memo.walk(n));
-    }
-    if (["sent", "read", "working"].includes(n.status)) add(T.withdraw, () => memo.judge([n.id], "withdrawn"));
-    if (acts.firstChild) el.append(acts);
-    if (n.steps.length) {
-      const ol = make("ol", "steps"); el.append(make("h3", "", T.steps), ol);
-      n.steps.forEach((s, k) => {
-        const li = make("li", s.old ? "old" : ""), words = make("span", "", s.text); li.append(make("time", "", new Date(s.at * 1000).toTimeString().slice(0, 5)), words);
-        if (s.picture) {
-          const b = make("button"), img = make("img"); b.type = "button"; b.setAttribute("aria-label", s.text); b.setAttribute("aria-pressed", memo.step === k); img.alt = "";
-          memo.pic(n, "step", k + 1).then(u => { if (u) img.src = u; }); b.append(img); b.addEventListener("click", () => { memo.leave(); memo.step = memo.step === k ? null : k; memo.list(); }); li.append(b);
-        }
-        ol.append(li);
-      });
-    }
-    return el;
+  follow() {                                                    // which answered request the next message goes on with
+    if (memo.draft) return null; const can = n => n && ["replied", "declined"].includes(n.status), when = n => n.talk.findLast(t => t.who === "me").at, open = memo.get(memo.open), last = memo.items.reduce((a, b) => !a || when(b) > when(a) ? b : a, null);
+    const f = can(open) ? open : can(last) && last.status === "replied" ? last : null; return f && memo.loose !== f.id + "|" + f.replied ? f : null;
   },
 
   /* ---- what the user does ---- */
 
   async send() {
-    const d = memo.draft, text = $("memotext").value.trim(); if (!d || !text || memo.busy) return;
-    memo.busy = "send"; memo.show();
+    const d = memo.draft, f = memo.follow(), text = $("memotext").value.trim(), here = look.on && S()?.head; if (!text || memo.busy) return;
+    memo.busy = "send"; memo.sending = { text, to: f?.id }; $("memotext").value = ""; memo.grow(); talk.jump = true; memo.show();
     try {
-      const s = await api("/api/note", { text, values: changed(), frame: d.frame, view: d.view, box: d.box, picks: d.parts.filter(p => p.on).flatMap(p => p.objects) });
-      $("memotext").value = ""; memo.draft = null; memo.fresh = true; note("memo", ""); pickTool("orbit"); memo.busy = ""; memo.told(s.notes, s.listening); outline();
-    } catch (e) { note("memo", say(e)); }
+      const had = memo.all.map(n => n.id), s = f ? await api("/api/more", { id: f.id, text }) : await api("/api/note", { text, values: changed(), frame: d ? d.frame : here ? look.when : frame, view: d ? d.view : here ? posed() : { own: true, hide: [], hidden: [] }, box: d?.box || null, picks: d ? d.parts.filter(p => p.on).flatMap(p => p.objects) : [] });
+      memo.sending = null; memo.sent = f ? f.id : s.notes.findLast(n => !had.includes(n.id))?.id; memo.draft = null; talk.jump = true; note("memo", ""); if (d) pickTool("orbit"); memo.busy = ""; if (memo.trial) memo.leave(); memo.told(s.notes, s.listening); outline(); unbox();
+    } catch (e) { note("memo", say(e)); memo.sending = null; if (!$("memotext").value) $("memotext").value = text; memo.grow(); }
     memo.busy = ""; memo.show();
   },
+  grow() { const t = $("memotext"); t.style.height = ""; t.style.height = Math.min(180, t.scrollHeight + 2) + "px"; },
+  /* a deletion is kept by the studio at once; for a few seconds it can be taken back */
+  async remove(sure) {
+    const ids = memo.items.filter(n => memo.checked.has(n.id)), kept = ids.filter(n => n.status === "applied").length; if (!ids.length) return; $("after").textContent = "";
+    if (kept && !sure) { memo.asking = true; $("wishwarn").textContent = T.removeWarn(kept); memo.list(); $("wishyes").focus(); return; }
+    const t = { ids: ids.map(n => n.id) }; memo.asking = false; clearTimeout(memo.trash?.timer); memo.trash = t; memo.checked.clear(); note("memo", "");
+    if (t.ids.includes(memo.open)) memo.close(true); if (t.ids.includes(memo.trial)) memo.leave();
+    $("gone").hidden = true; memo.sift(); memo.list(); if (!await memo.tell(t.ids, "deleted")) { if (memo.trash === t) memo.trash = null; memo.sift(); return memo.list(); }
+    if (memo.trash !== t) return; $("gonetext").textContent = T.removed(ids.length); $("gone").hidden = false; $("goneback").focus(); t.timer = setTimeout(() => { if (memo.trash === t) { memo.trash = null; $("gone").hidden = true; } }, 7000);
+  },
+  sift() { const away = memo.trash?.ids || []; memo.items = memo.all.filter(n => !away.includes(n.id)); },
+  async back() { const t = memo.trash; if (!t) return; clearTimeout(t.timer); memo.trash = null; $("gone").hidden = true; await memo.tell(t.ids, "restored"); },
+  async tell(ids, verdict) { try { const s = await api("/api/verdict", { ids, verdict }); memo.told(s.notes, s.listening); return true; } catch (e) { note("memo", say(e)); setTimeout(() => note("memo", ""), 12000); return false; } },
   async judge(ids, verdict) {
     if (memo.busy) return;
     memo.busy = verdict; memo.list();
     try {
       const s = await api("/api/verdict", { ids, verdict }), bad = s.overlaps, went = ids.length - bad.length;
-      memo.busy = ""; ids.forEach(i => memo.checked.delete(i)); memo.fresh = false;
+      memo.busy = ""; ids.forEach(i => memo.checked.delete(i));
       if (ids.includes(memo.trial)) memo.leave(false); if (ids.includes(memo.open)) memo.close(true);
       memo.told(s.notes, s.listening); if (s.revision !== state.revision) load(s);
       $("after").textContent = [verdict === "applied" && went ? T.kept(went) : "", bad.length ? T.overlaps(bad.join(", ")) : "", verdict === "undone" ? T.tookOut : verdict === "declined" ? T.declined : ""].filter(Boolean).join(" "); note("memo", "");
@@ -152,22 +137,20 @@ const memo = {
     memo.busy = ""; memo.show();
   },
   told(items, listening) {                                      // from every look at the server's state
-    if (JSON.stringify([items, listening]) === JSON.stringify([memo.items, memo.listening])) return;
+    if (JSON.stringify([items, listening]) === JSON.stringify([memo.all, memo.listening])) return;
     const news = items.filter(n => n.status === "replied" && memo.get(n.id) && memo.get(n.id).status !== "replied"), first = !memo.told1;
-    memo.items = items; memo.listening = listening; memo.told1 = true;
+    memo.all = items; memo.sift(); memo.listening = listening; memo.told1 = true;
     if (memo.trial && !memo.get(memo.trial)?.apply) memo.leave();
     if (memo.open && !memo.get(memo.open)) memo.close(true);
-    for (const i of [...memo.checked]) if (!memo.get(i)?.apply) memo.checked.delete(i);
-    if (items.every(n => n.status !== "sent" || memo.items.length > 1 && listening)) memo.fresh = memo.fresh && items.some(n => n.status === "sent");
-    if (first && memo.live().length) memo.at = "wishes";
-    if (news.length === 1 && memo.live().length === 1 && !memo.draft && memo.open === null) { memo.at = "wishes"; return memo.pick(news[0].id); }     // the only one: show it right away
+    for (const i of [...memo.checked]) if (!memo.get(i)) memo.checked.delete(i);
+    if (news.length === 1 && (memo.live().length === 1 || memo.sent === news[0].id) && !memo.draft && memo.open === null && !look.playing && memo.at === "wishes") return memo.pick(news[0].id);     // the one that was waited for: show it right away
     if (news.some(n => n.id === memo.open)) return memo.pick(memo.open);
     memo.list();
   },
 
   /* ---- before and after, from where the request was made ---- */
 
-  key: n => `${n.id}|${n.replied || ""}|${n.again || ""}`,
+  key: n => `${n.id}|${n.replied || ""}|${n.again || ""}|${["replied", "declined", "undone"].includes(n.status) ? state.revision + look.saves : ""}`,
   async pic(n, kind, step) {                                    // object urls, kept
     const key = `${kind === "step" ? n.id : memo.key(n)}|${kind}|${step || ""}`;
     if (!memo.pics.has(key)) memo.pics.set(key, api("/api/note-picture", { id: n.id, kind, step }).then(b => URL.createObjectURL(b)).catch(() => { memo.pics.delete(key); return ""; }));
@@ -176,18 +159,24 @@ const memo = {
   pick(id) {
     memo.open = id; memo.step = null; memo.diff = false; memo.zoom(1); memo.failed = ""; if (memo.trial) memo.leave();
     const n = memo.get(id);
-    if (n && n.changed && !memo.info[memo.key(n)]) api("/api/review", { id }).then(i => { memo.info[memo.key(n)] = i; }).catch(e => { memo.failed = say(e); }).finally(() => memo.list());
+    if (n && n.changed && n.status !== "applied") memo.look(n);
     memo.list();
+  },
+  async look(n) {                                                // what changed: ready at once, or drawn anew when the scene has moved on since
+    const key = memo.key(n); if (memo.info[key] || memo.drawing === key) return; memo.drawing = key;
+    try { memo.info[key] = await api("/api/review", { id: n.id }); } catch (e) { memo.failed = say(e); }
+    if (memo.drawing === key) memo.drawing = false; memo.list();
   },
   close(quiet) { if (memo.open === null) return; memo.open = memo.step = null; memo.diff = false; if (!quiet) memo.list(); },
   async compare() {
     const n = memo.get(memo.open), ready = n && n.changed, k = n ? memo.step ?? (ready ? null : n.steps.findLastIndex(s => s.picture && !s.old)) : null, step = n && k !== null && k >= 0 ? n.steps[k] : null;
     const on = !!n && !memo.trial && !memo.draft && !!(step?.picture || ready && n.status !== "applied"), mine = memo.shown = {};
     $("review").hidden = !on; $("dock").hidden = look.on || on; if (!on) return;
-    $("wastag").textContent = `${T.wasTag} (${T.zoomHint})`; $("istag").textContent = step ? memo.step === null ? `${T.soFar}: ${step.text}` : step.text : memo.diff ? T.diffTag : T.isTag;
-    const known = step || memo.info[memo.key(n)], put = async (img, url) => { const u = await url; if (mine === memo.shown && u && img.src !== u) img.src = u; return u; };
+    const known = step || memo.info[memo.key(n)], at = " " + seconds(n.frame); $("wastag").textContent = `${T.wasTag}${at} (${known ? T.zoomHint : T.wasEarly})`; $("istag").textContent = step ? memo.step === null ? `${T.soFar}: ${step.text}` : step.text : (memo.diff ? T.diffTag : T.isTag) + at;
+    const put = async (img, url) => { const u = await url; if (mine === memo.shown && u && img.src !== u) img.src = u; return u; };
     $("wait").hidden = !!known; $("wait").textContent = memo.failed || T.reviewing; if (!known) $("is").removeAttribute("src");
-    put($("was"), memo.pic(n, "before")); if (known) put($("is"), step ? memo.pic(n, "step", k + 1) : memo.pic(n, memo.diff ? "changed" : "after"));
+    if (ready && !known && !memo.failed) memo.look(n);
+    put($("was"), known && !step ? memo.pic(n, "before") : memo.pic({ ...n, again: "early" + n.again }, "before")); if (known) put($("is"), step ? memo.pic(n, "step", k + 1) : memo.pic(n, memo.diff ? "changed" : "after"));
   },
 
   zoom(k, x = .5, y = .5, dx = 0, dy = 0) {                     // both pictures together; x, y: the point that stays, as a share of one of them
@@ -224,7 +213,6 @@ function stand(v) {
   if (v.own) ownCamera(); else { look.own = false; s.aim(v.eye, V.turn(v.quat, [0, 0, -1]), v.dist || 5); s.tan = v.tan; }
   s.flags(); marks();
 }
-function unpick() { if (S()) S().chosen = null; if (memo.draft) { memo.draft = null; memo.show(); } }
 function boxed() {                                              // the box stays only while the camera stands where it was drawn
   const d = memo.draft, on = !!d?.box && d.key === pose(); if (memo.line) return;
   $("frame").hidden = !on; if (!on) return;
@@ -234,13 +222,13 @@ function boxed() {                                              // the box stays
 function outline() {
   if (!S()) return;
   S().chosen = memo.draft ? new Set(memo.draft.parts.filter(p => p.on).flatMap(p => p.objects)) : null;
-  $("space").classList.toggle("picking", !!memo.draft); paint();
+  marks(); paint();
 }
 
 for (const [id, act] of [["memosend", () => memo.send()], ["memodrop", () => memo.drop()], ["pickmend", () => memo.part()], ["trialend", () => memo.leave()], ["reviewend", () => memo.close()],
-  ["wishall", () => { const can = memo.live().filter(n => n.apply), all = can.every(n => memo.checked.has(n.id)); memo.checked = new Set(all ? [] : can.map(n => n.id)); memo.list(); }], ["wishapply", () => memo.judge(memo.live().filter(n => n.apply && memo.checked.has(n.id)).map(n => n.id), "applied")],
-  ["mend", async () => { memo.close(true); await tab(true); if (!S()?.head) return; home(); modeOf("ascii"); pickTool("box"); }]]) $(id).addEventListener("click", act);
-$("memohead").textContent = T.memoHead; $("memodrop").textContent = T.drop; $("trialend").textContent = T.trialEnd; $("pickmend").textContent = T.mendHere;
+  ["wishall", () => { const can = memo.items.filter(n => n.apply && n.status === "replied"), all = can.every(n => memo.checked.has(n.id)); memo.checked = new Set(all ? [] : can.map(n => n.id)); memo.asking = false; memo.list(); }], ["wishapply", () => memo.judge(memo.items.filter(n => n.apply && memo.checked.has(n.id)).map(n => n.id), "applied")],
+  ["mend", () => box()], ["wishdrop", () => memo.remove()], ["wishyes", () => memo.remove(true)], ["wishno", () => { memo.asking = false; memo.list(); }], ["goneback", () => memo.back()], ["pending", () => { memo.side("wishes"); $("memotext").focus(); }]]) $(id).addEventListener("click", act);
+$("memohead").textContent = T.memoHead; $("wishyes").textContent = T.removeYes; $("wishno").textContent = T.drop; $("goneback").textContent = T.removeUndo; $("pending").textContent = T.pending; $("memodrop").textContent = T.unpick; $("trialend").textContent = T.trialEnd; $("pickmend").textContent = T.mendHere;
 (() => {                                                        // wheel and drag on before and after
   const r = $("review"), at = e => { const f = (e.target.closest("figure") || $("is").parentNode).getBoundingClientRect(); return [f, (e.clientX - f.left) / f.width, (e.clientY - f.top) / f.height]; }; let held = null;
   r.addEventListener("wheel", e => { e.preventDefault(); const [, x, y] = at(e); memo.zoom((memo.z?.k || 1) * Math.exp(-Math.max(-120, Math.min(120, e.deltaY)) * .003), x, y); }, { passive: false });
@@ -249,6 +237,7 @@ $("memohead").textContent = T.memoHead; $("memodrop").textContent = T.drop; $("t
   r.addEventListener("lostpointercapture", () => { held = null; }); r.addEventListener("dblclick", () => memo.zoom(1));
 })();
 $("reviewend").title = T.closeReview; $("reviewend").setAttribute("aria-label", T.closeReview);
-$("memotext").placeholder = T.memoAsk; $("memotext").setAttribute("aria-label", T.memoAsk);
-$("memotext").addEventListener("input", () => { $("memosend").disabled = !!memo.busy || !$("memotext").value.trim(); });
-$("memotext").addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") memo.send(); else if (e.key === "Escape") { e.stopPropagation(); $("space").focus({ preventScroll: true }); } });
+$("memotext").setAttribute("aria-label", T.memoAsk);
+$("followoff").addEventListener("click", () => { const f = memo.follow(); if (f) memo.loose = f.id + "|" + f.replied; memo.close(true); memo.list(); $("memotext").focus(); }); $("followoff").textContent = T.followOff;
+$("memotext").addEventListener("input", () => { memo.grow(); $("memosend").disabled = !!memo.busy || !$("memotext").value.trim(); });
+$("memotext").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); memo.send(); } else if (e.key === "Escape") { e.stopPropagation(); $("space").focus({ preventScroll: true }); } });

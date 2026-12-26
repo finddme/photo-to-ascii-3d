@@ -6,6 +6,7 @@ Only this machine may talk to it: it listens on 127.0.0.1, checks Host and Origi
 The token is written into the page itself, so the plain address always works. Another web site cannot read it: the
 browser refuses to hand it a page of this origin, and a foreign Host or Origin gets nothing.
 """
+import hashlib
 import hmac
 import json
 import re
@@ -20,11 +21,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from studio import notes, review
+from studio import mirror, notes, review
 
 WEB = Path(__file__).resolve().parent / "web"
 STATIC = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"), "/space.js": ("space.js", "text/javascript"),
-          "/look.js": ("look.js", "text/javascript"), "/memo.js": ("memo.js", "text/javascript"), "/way.js": ("way.js", "text/javascript"), "/review.js": ("review.js", "text/javascript"), "/style.css": ("style.css", "text/css")}
+          "/look.js": ("look.js", "text/javascript"), "/memo.js": ("memo.js", "text/javascript"), "/way.js": ("way.js", "text/javascript"), "/chat.js": ("chat.js", "text/javascript"), "/review.js": ("review.js", "text/javascript"), "/style.css": ("style.css", "text/css")}
 LOCAL = {"127.0.0.1", "localhost"}
 MAX_BODY, MAX_NOTE = 64 * 1024, 1024 * 1024               # a note lists the objects it is about
 IDLE = 30 * 60
@@ -44,9 +45,20 @@ class Studio:
         self.job, self.job_state = None, {"state": "idle", "detail": ""}
         self.last = time.monotonic()
         self.closed = threading.Event()
+        notes.settle(self.project.out, True)
         notes.beat(self.project.out)
         threading.Thread(target=self.beat, daemon=True).start()
+        self.pages = {n: (WEB / n).read_bytes() for n, _ in STATIC.values()}      # kept as they are now: a page must not be newer than its server
+        self.files = self._files()
+        self.version = hashlib.sha256(b"".join(self.pages.values())).hexdigest()[:12]
+        self.mirror = mirror.Mirror(lambda n: notes.folder(self.project.out, n))
+        self.mirror.load([s["id"] for s in notes.listing(self.project.out)])
         self.boot = secrets.token_hex(4)                # lets an open page notice that the server was restarted
+
+    @staticmethod
+    def _files():
+        """What the studio is made of. Another answer later: it was updated and wants a restart."""
+        return {str(p): p.stat().st_mtime_ns for d in (WEB, WEB.parent) for p in d.iterdir() if p.is_file()}
 
     def _signs(self):
         def at(p):
@@ -76,7 +88,7 @@ class Studio:
 
     def state(self):
         self.refresh()
-        return {**self.project.state(), "notes": notes.listing(self.project.out), "listening": notes.listening(self.project.out), "review": review.current(self.project.out), "revision": f"{self.boot}/{self.revision}", "error": self.error, "job": self.job_state}
+        return {**self.project.state(), "notes": notes.listing(self.project.out), "listening": notes.listening(self.project.out), "review": review.current(self.project.out), "revision": f"{self.boot}/{self.revision}", "error": self.error, "job": self.job_state, "version": self.version, "updated": self._files() != self.files}
 
     def newest(self, kind, work):
         """work(project), or None when a newer request of this kind came in while this one waited."""
@@ -89,6 +101,8 @@ class Studio:
 
     def still(self, kind, frame):
         """A picture that does not depend on the values being tried: "saved", "thumb" or "photo"."""
+        if kind in ("photo", "thumb"):                  # no Blender needed: do not wait for it
+            return self.project.still(kind, frame)
         with self.drawing:
             return self.project.still(kind, frame)
 
@@ -102,27 +116,45 @@ class Studio:
         if not isinstance(ids, list) or not ids or len(set(map(str, ids))) != len(ids):
             raise notes.NoteError("note-gone")
         bad = {}
+        if word not in ("applied", "undone"):           # only a mark in a folder: do not wait for a picture being drawn
+            out = self.project.out
+            for n in ids if word not in ("deleted", "restored") else []:
+                notes.may(out, n, word)
+            for n in ids:
+                {"deleted": notes.delete, "restored": notes.restore}.get(word, lambda o, i: notes.judge(o, i, word))(out, n)
+            if self.trial_of and self.trial_of[0] in ids:
+                with self.drawing:
+                    if self.trial_of and self.trial_of[0] in ids:
+                        self._end_trial()
+            return {**self.state(), "overlaps": []}
         with self.drawing:
             p = self.project
             for n in ids:
                 notes.may(p.out, n, word)
-            if word in ("applied", "undone"):
-                bad = {n: why for n, why in p.merge(ids if word == "applied" else ids[::-1], word == "undone").items() if why is not None}
-                if bad and word == "undone":
-                    if len(bad) == len(ids):
-                        raise notes.NoteError("undo-overlaps")
+            bad = {n: why for n, why in p.merge(ids if word == "applied" else ids[::-1], word == "undone").items() if why is not None}
+            if word == "undone" and len(bad) == len(ids):
+                raise notes.NoteError("undo-overlaps")
             for n in ids:
                 if n not in bad:
                     notes.judge(p.out, n, word)
             if self.trial_of and self.trial_of[0] in ids:
                 self._end_trial()
-        if word in ("applied", "undone") and len(bad) < len(ids):
+        if len(bad) < len(ids):
             self.seen = (0, 0)                          # read again even within one tick of the file's clock
             self.refresh()
         if word == "applied":
             for n, why in bad.items():
                 self.alone(lambda p: p.rebase(n, why))
         return {**self.state(), "overlaps": sorted(bad)}
+
+    def live(self, d):
+        """A step of the agent, from the hook in Claude Code. Shown only while it is at something of this studio."""
+        out = self.project.out
+        self.mirror.take(d, [s["id"] for s in notes.listing(out) if s["status"] in ("read", "working")], review.current(out)["busy"])
+
+    def more(self, n, text):
+        notes.more(self.project.out, n, text)
+        return self.state()
 
     def _end_trial(self):
         if self.trial:
@@ -133,7 +165,7 @@ class Studio:
         """The project as comment n would leave it. One is kept open. Call it while drawing."""
         if type(n) is not int or n < 1:
             raise notes.NoteError("note-gone")
-        now = (n, notes.stamp(notes.folder(self.project.out, n)))
+        now = (n, self.project.mark(n))
         if self.trial_of != now:
             self._end_trial()
             self.trial, self.trial_of = self.project.draft(n), now
@@ -148,6 +180,7 @@ class Studio:
         while not self.closed.wait(notes.BEAT):
             try:
                 notes.beat(self.project.out)
+                notes.settle(self.project.out)
             except OSError:
                 pass
 
@@ -166,6 +199,7 @@ class Studio:
 
     def close(self):
         self.closed.set()
+        notes.settle(self.project.out, True)
         notes.gone(self.project.out)
         if self.job and self.job.poll() is None:
             self.job.terminate()
@@ -241,14 +275,32 @@ class Handler(BaseHTTPRequestHandler):
             if not self._local():
                 return self._refuse(403, "not-local")
             name, kind = STATIC[path]
-            return self._send(200, (WEB / name).read_bytes().replace(b"{{token}}", self.token.encode()), kind)
+            return self._send(200, self.studio.pages[name].replace(b"{{token}}", self.token.encode()).replace(b"{{version}}", self.studio.version.encode()), kind)
         if path == "/favicon.ico":
             return self._send(204)
         if path == "/api/state":
             return self._allowed() and self._answer(self.studio.state)
+        if path == "/api/live":
+            after = urlsplit(self.path).query.removeprefix("after=")
+            return self._allowed() and self._answer(lambda: self.studio.mirror.after(int(after) if after.isdigit() else 0))
         self._send(404, {"error": "not-found"})
 
+    def _live(self):
+        """No token: the hook does not know it. A web site cannot send this header without asking first, and is refused then."""
+        size = self.headers.get("Content-Length", "")
+        if not self._local() or self.headers.get("X-Studio-Live") != "1" or not size.isdigit() or int(size) > mirror.MOST:
+            return self._refuse(403, "not-local")
+        try:
+            d = json.loads(self.rfile.read(int(size)))
+            if isinstance(d, dict):
+                self.studio.live(d)
+        except (ValueError, OSError):
+            pass
+        self._send(204)
+
     def do_POST(self):
+        if urlsplit(self.path).path == "/live":
+            return self._live()
         if not self._allowed():
             return
         size = self.headers.get("Content-Length", "")
@@ -272,6 +324,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._answer(lambda: s.project.save(d.get("values", {}), d.get("frame")))
         if path == "/api/note":
             return self._answer(lambda: s.alone(lambda p: p.note(d)) and s.state())
+        if path == "/api/more":
+            return self._answer(lambda: s.more(d.get("id"), d.get("text")))
         if path == "/api/review":
             return self._answer(lambda: s.alone(lambda p: p.review(d.get("id"), lambda: s.draft(d.get("id")))))
         if path == "/api/note-picture":
@@ -299,6 +353,7 @@ def serve(open_project, path, host, port, open_browser, run):
         raise SystemExit(f"studio: {e}")
     url = f"http://127.0.0.1:{httpd.server_port}/"
     print(f"studio: {url}", flush=True)
+    mirror.announce(httpd.server_port)
     signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=httpd.shutdown).start())
 
     def idle():
@@ -314,5 +369,6 @@ def serve(open_project, path, host, port, open_browser, run):
     except KeyboardInterrupt:
         pass
     finally:
+        mirror.announce(None)
         studio.close()
         httpd.server_close()

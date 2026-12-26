@@ -3,7 +3,7 @@
    the camera of the scene's own code; blender/campath.py does the same sums for the render, so change both together. */
 
 const way = {
-  on: false, list: [], at: null, drag: null, frame: 1, KEY: "@camera", N: 7,
+  on: false, guest: null, ghost: null, why: "", told: "", list: [], at: null, drag: null, frame: 1, KEY: "@camera", N: 7,
 
   /* ---- the sums of campath.py ---- */
 
@@ -50,13 +50,16 @@ const way = {
       const w = b.eye[j], m = o ? (w - o.eye[j]) / (b.frame - o.frame) * h : w - v, n = z ? (z.eye[j] - v) / (z.frame - a.frame) * h : w - v; return (2 * k ** 3 - 3 * k * k + 1) * v + (k ** 3 - 2 * k * k + k) * m + (3 * k * k - 2 * k ** 3) * w + (k ** 3 - k * k) * n; };
     return { eye: a.eye.map(bend), quat: q.map(v => v / l), tan: mix(a.tan, b.tan), shift: a.shift.map((v, j) => mix(v, b.shift[j])), dist: k < .5 ? a.dist : b.dist };
   },
-  keys: () => (memo.trial ? S()?.head?.edit : values[way.KEY]) || [],
+  keys: () => (memo.trial ? S()?.head?.edit : way.guest || values[way.KEY]) || [],
   now: () => way.moved(S().head.camera, way.edit(way.keys(), way.time(way.frame))),     // the camera of the video at the moment that is loaded
   line(keys = way.keys()) { if (!S().head.path.length) return []; const n = 160; return Array.from({ length: n + 1 }, (_, i) => 1 + (state.frames - 1) * i / n).map(f => V.add(way.base(f).eye, way.edit(keys, way.time(f)).move)); },
 
   /* ---- the points ---- */
 
   plain: k => ![...k.move, ...k.aim].some(Boolean) && k.zoom === 1,
+  differ(a, b) {                                                 // how many points of the path a lie elsewhere than on b
+    const off = a.filter(k => { const e = way.edit(b, k.t); return Math.abs(k.zoom - e.zoom) > 1e-3 || [...k.move, ...k.aim].some((v, i) => Math.abs(v - [...e.move, ...e.aim][i]) > 2e-3); }).length; return a.length ? Math.max(1, off) : 0;
+  },
   key(f, e = { move: [0, 0, 0], aim: [0, 0, 0], zoom: 1 }) { const c = way.base(f), r = (v, n) => +v.toFixed(n) || 0; return { t: r(way.time(f), 4), move: e.move.map(v => r(v, 3)), aim: e.aim.map(v => r(v, 3)), zoom: r(e.zoom, 3), dist: Math.max(.01, r(way.dist(c, c.dist), 2)) }; },
   spread() {                                                    // evenly along the way, not in time: a camera that waits gets no points on top of each other
     const p = S().head.path, at = p.map(c => V.add(c.eye, V.unit(V.turn(c.quat, way.middle(c))), way.dist(c, c.dist))), sum = [0];
@@ -86,15 +89,23 @@ const way = {
 
   /* ---- in and out ---- */
 
-  async toggle(on = !way.on || look.own) {
-    if (on && (!S()?.head || state.camera_lock || !S().head.path.length)) { note("way", state.camera_lock ? say(state.camera_lock) : S()?.head ? T.wayNone : ""); setTimeout(() => note("way", ""), 6000); return; }
-    if (on && memo.trial) { memo.leave(); await fetchSpace(); }
-    way.on = on; document.body.classList.toggle("waying", on); $("waytool").setAttribute("aria-pressed", on);
-    if (on) { memo.close(true); memo.drop(); memo.side("values"); select(null); pickTool("orbit"); way.sync(); way.view(); if (look.mode === "ascii") modeOf("solid"); }
-    way.panel(); buttons(); paint();
+  async enter() {                                                // the camera's own tab
+    const s = S(), was = way.before = { on: look.on, own: look.own, mode: look.mode, frame: look.when, pose: look.on && s?.head ? { eye: s.eye, yaw: s.yaw, pitch: s.pitch, dist: s.dist, tan: s.tan } : null };
+    way.why = !state.live ? T["no-blender"] : state.camera_lock ? say(state.camera_lock) : ""; way.panel(); if (way.why) return;
+    memo.leave(); memo.close(true); if (!look.on) await tab(true); await fetchSpace(); if (memo.at !== "camera" || way.before !== was || !S()?.head) return;
+    if (!S().head.path.length) { way.why = T.wayNone; return way.panel(); }
+    way.on = true; document.body.classList.toggle("waying", true); $("tree").hidden = true; pickTool("orbit"); if (!memo.draft) select(null); way.sync(); if (look.mode === "ascii") modeOf("solid"); way.view(); way.panel(); paint();
+  },
+  sit() { const s = S(); if (way.on && !look.own) way.seat = { eye: s.eye, yaw: s.yaw, pitch: s.pitch, dist: s.dist, tan: s.tan }; },      // where the user stood before the camera of the video took over
+  back() { const at = way.seat; if (!at) return way.view(); way.guest = null; hint(""); glide(() => { leave(); const s = S(); s.fixed = null; Object.assign(s, at); }); },
+  off() { way.seat = null; way.on = false; way.at = way.guest = way.ghost = null; document.body.classList.remove("waying"); hint(""); if (memo.at === "camera") { memo.at = "values"; memo.sides(); } },
+  async exit() {                                                 // back to what was on the screen before
+    const b = way.before; way.before = null; if (!way.on) return; play(false); way.off(); $("tree").hidden = !look.on; if (!look.on) return;
+    if (!b || !b.on) return tab(false); modeOf(b.mode); if (b.own) return home();
+    glide(() => { const s = S(); look.own = false; s.fixed = null; Object.assign(s, b.pose); });
   },
   view() {                                                      // from above at a slant, with the whole way and what it looks at
-    glide(() => {
+    way.guest = null; hint(""); glide(() => {
       leave(); const s = S(), line = way.line(), long = Math.max(...line.map(p => V.len(V.sub(p, line[0])))), near = long > .1 ? long * 1.6 : 1e9;      // what it looks at only when that is near: the way itself has to be large enough to take hold of
       const pts = [...line, ...way.list.map((_, i) => way.place(i)).map(p => V.add(p.eye, V.sub(p.aim, p.eye), Math.min(1, near / V.len(V.sub(p.aim, p.eye)))))], lo = [0, 1, 2].map(r => Math.min(...pts.map(p => p[r]))), hi = [0, 1, 2].map(r => Math.max(...pts.map(p => p[r])));
       const r = Math.max(V.len(V.sub(hi, lo)) / 2, .2), mid = lo.map((v, i) => (v + hi[i]) / 2); s.fixed = null; s.tan = .42; s.pitch = -.78; s.yaw += .35;
@@ -103,10 +114,29 @@ const way = {
   },
 
   panel() {
-    $("way").hidden = !way.on; if (!way.on) return;
-    const k = way.list[way.at]; $("waypoint").hidden = !k; $("wayhint").hidden = !!k; if (!k) return;
+    if (memo.at !== "camera" || !state) return;
+    $("waylead").textContent = way.why || T.wayLead; $("waybody").hidden = !!way.why || !way.on; if (!way.on) return;
+    const k = way.list[way.at]; $("waypoint").hidden = !k; $("wayhint").hidden = !!k; way.versions(); if (!k) return;
     $("wayname").textContent = T.wayPoint(way.at + 1, k.t.toFixed(1) + T.sec); $("wayzoom").value = Math.log2(k.zoom); $("wayzoomed").textContent = "×" + k.zoom.toFixed(2);
     $("waycalm").disabled = way.plain(k); $("waydrop").disabled = way.list.length < 2;
+  },
+
+  /* ---- earlier paths ---- */
+
+  same: (a, b) => JSON.stringify(a) === JSON.stringify(b),
+  name(v) { if (v.at === null) return T.wayFirst; if (!v.at) return T.wayOther; const d = new Date(v.at * 1000), today = d.toDateString() === new Date().toDateString(); return T.waySaved(d.toLocaleString(ko ? "ko" : "en", { ...(today ? {} : { month: "short", day: "numeric" }), hour: "2-digit", minute: "2-digit", hourCycle: "h23" })); },
+  versions() {
+    const now = values[way.KEY] || [], told = JSON.stringify([state.paths, now, way.ghost]); if (told === way.told && $("ways").firstChild) return; way.told = told;
+    const all = [...state.paths].reverse(), known = all.some(v => way.same(v.keys, now)), focus = document.activeElement?.closest?.("#ways li")?.dataset.i;
+    $("ways").replaceChildren(...(known ? [] : [(() => { const li = make("li", "use"); li.append(make("p", "", T.wayNow)); return li; })()]), ...all.map((v, i) => {
+      const li = make("li", way.same(v.keys, now) ? "use" : ""), b = make("button", "", way.name(v)), open = way.ghost && way.same(way.ghost, v.keys); li.dataset.i = i; b.type = "button"; b.setAttribute("aria-expanded", !!open);
+      if (way.same(v.keys, now)) b.append(make("small", "", T.wayInUse)); b.addEventListener("click", () => { way.ghost = open ? null : v.keys; way.panel(); paint(); }); li.append(b);
+      if (open) { const acts = make("div", "acts"), add = (t, act, go) => { const x = make("button", go ? "go" : "", t); x.type = "button"; x.addEventListener("click", act); acts.append(x); };
+        if (!way.same(v.keys, now)) add(T.wayUse, () => { values = { ...values, [way.KEY]: structuredClone(v.keys) }; way.ghost = null; settle(); rows(); refresh(false); }, true);
+        add(T.tipPlay, () => watch(1, 0, v.keys, way.name(v))); li.append(acts); }
+      return li;
+    }));
+    if (focus !== undefined) $("ways").querySelector(`[data-i="${focus}"] > button`)?.focus({ preventScroll: true });
   },
 
   /* ---- drawing, in an SVG over the scene ---- */
@@ -117,7 +147,7 @@ const way = {
     const w = $("gl").clientWidth, h = $("gl").clientHeight, m = s.matrix(w, h), to = p => { const c = [0, 1, 3].map(r => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r]); return c[2] < .02 ? null : [(c[0] / c[2] + 1) / 2 * w, (1 - c[1] / c[2]) / 2 * h, c[2]]; };
     const trace = pts => { let d = "", up = true; for (const p of pts) { const q = to(p); if (q) d += (up ? "M" : "L") + q[0].toFixed(1) + " " + q[1].toFixed(1); up = !q; } return d; };
     svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
-    const mine = trace(way.line()), changed = way.keys().length > 0; $("wayedge").setAttribute("d", mine); $("waynow").setAttribute("d", mine); $("waywas").setAttribute("d", changed ? trace(way.line([])) : "");
+    const mine = trace(way.line()), old = way.ghost || (bent() ? state.camera : null); $("wayedge").setAttribute("d", mine); $("waynow").setAttribute("d", mine); $("waywas").setAttribute("d", old ? trace(way.line(old)) : "");
     const pts = $("waypts"); if (pts.children.length !== way.list.length) pts.replaceChildren(...way.list.map((_, i) => way.dot(i)));
     way.list.forEach((k, i) => {
       const e = pts.children[i], q = to(way.place(i).eye); e.toggleAttribute("hidden", !q); if (!q) return;
@@ -145,7 +175,13 @@ const way = {
   /* ---- by hand ---- */
 
   shift(at, name, by) { const k = way.list[at]; k[name] = way.drag.from.map((v, r) => +(v + by[r]).toFixed(3) || 0); way.keep(false); },
-  nudge(i, dx, dy) { const s = S(), { right, up } = s.axes(), q = way.to(way.place(i).eye); if (!q) return; const k = 2 * s.tan * q[2] / $("gl").clientHeight; way.drag = { from: way.list[i].move }; way.shift(i, "move", V.add(right.map(v => v * dx * k), up, -dy * k)); way.drag = null; settle(); },
+  slide(p, q, dx, dy) {                                         // how far a point p, seen at q, goes when the hand goes dx, dy: along the ground when one looks down, so that it does not sink into the floor
+    const s = S(), { ahead, right, up } = s.axes(), w = $("gl").clientWidth, h = $("gl").clientHeight, k = 2 * s.tan * q[2] / h;
+    if (Math.abs(ahead[2]) < .4) return V.add(right.map(v => v * dx * k), up, -dy * k);
+    const d = V.add(V.add(ahead, right, ((q[0] + dx) / w * 2 - 1) * s.tan * w / h), up, (1 - (q[1] + dy) / h * 2) * s.tan), t = (p[2] - s.eye[2]) / d[2];
+    return t > 0 && t < q[2] * 3 ? [s.eye[0] + d[0] * t - p[0], s.eye[1] + d[1] * t - p[1], 0] : null;
+  },
+  nudge(i, dx, dy) { const p = way.place(i).eye, q = way.to(p), by = q && way.slide(p, q, dx, dy); if (!by) return; way.drag = { from: way.list[i].move }; way.shift(i, "move", by); way.drag = null; settle(); },
 };
 
 (() => {
@@ -154,13 +190,14 @@ const way = {
     const p = e.target.closest("#waypts g"), aim = e.target.closest("#wayaim"), arm = e.target.closest("#wayhand g"); if (e.button || !(p || aim || arm)) return;
     e.stopPropagation(); e.preventDefault(); if (p) { p.focus({ preventScroll: true }); if (+p.dataset.i !== way.at) way.select(+p.dataset.i); else play(false); }
     const at = way.place(way.at), from = aim ? at.aim : at.eye, q = way.to(from); if (!q) return;
-    const s = S(), h = $("gl").clientHeight, name = aim ? "aim" : "move"; way.drag = { x: e.clientX, y: e.clientY, name, i: way.at, from: way.list[way.at][name], far: 0, k: 2 * s.tan * q[2] / h, axes: s.axes() };
+    const s = S(), h = $("gl").clientHeight, name = aim ? "aim" : "move"; way.drag = { x: e.clientX, y: e.clientY, name, i: way.at, from: way.list[way.at][name], far: 0, k: 2 * s.tan * q[2] / h, axes: s.axes(), at: from, q };
     if (arm) { const r = [...$("wayhand").children].indexOf(arm), L = 74 * way.drag.k, t = way.to(from.map((v, i) => v + (i === r ? L : 0))); if (!t) { way.drag = null; return; } Object.assign(way.drag, { r, L, u: [t[0] - q[0], t[1] - q[1]] }); }
     svg.setPointerCapture(e.pointerId);
   });
   svg.addEventListener("pointermove", e => {
     const d = way.drag; if (!d) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; d.far = Math.max(d.far, Math.hypot(dx, dy)); if (d.far < 4) return;
     if (d.r !== undefined) { const n = d.L * (dx * d.u[0] + dy * d.u[1]) / (d.u[0] ** 2 + d.u[1] ** 2); way.shift(d.i, d.name, [0, 1, 2].map(i => i === d.r ? n : 0)); }
+    else if (d.name === "move") { const by = way.slide(d.at, d.q, dx, dy); if (by) way.shift(d.i, d.name, by); }
     else way.shift(d.i, d.name, V.add(d.axes.right.map(v => v * dx * d.k), d.axes.up, -dy * d.k));
   });
   svg.addEventListener("lostpointercapture", () => { const d = way.drag; way.drag = null; if (d?.far >= 4) settle(); });
@@ -169,11 +206,10 @@ const way = {
     if (d) { if (i !== way.at) way.select(i); way.nudge(i, ...d.map(v => v * (e.shiftKey ? 20 : 4))); } else if (e.key === "Enter" || e.key === " ") way.select(i); else if (e.key === "Delete" || e.key === "Backspace") { way.at = i; way.drop(); } else return;
     e.preventDefault(); e.stopPropagation();
   });
-  $("waytool").addEventListener("click", () => way.toggle()); $("wayplay").addEventListener("click", () => { if (look.own) { play(false); way.view(); } else watch(); }); $("wayend").addEventListener("click", () => way.toggle(false));
+  $("wayplay").addEventListener("click", () => { if (look.own) { play(false); way.back(); } else watch(); });
   $("wayadd").addEventListener("click", way.add); $("waydrop").addEventListener("click", way.drop); $("waycalm").addEventListener("click", way.calm);
-  $("wayreset").addEventListener("click", () => { way.list = []; values[way.KEY] = []; way.at = null; way.sync(); way.keep(true); });
   $("wayzoom").addEventListener("input", e => { const k = way.list[way.at]; if (!k) return; const v = 2 ** e.target.value; k.zoom = Math.abs(v - 1) < .02 ? 1 : +v.toFixed(3); way.keep(false); }); $("wayzoom").addEventListener("change", settle);
-  $("peek").addEventListener("click", () => { home(); modeOf("ascii"); });
-  $("waytool").append(make("span", "", T.way)); $("waytool").title = T.wayTip; $("waytool").setAttribute("aria-label", T.wayTip); $("peek").title = T.wayBig; $("peek").setAttribute("aria-label", T.wayBig);
-  for (const [id, t] of [["wayhead", T.way], ["waylead", T.wayLead], ["wayhint", T.wayHint], ["wayzoomtag", T.wayZoom], ["wayadd", T.wayAdd], ["waydrop", T.wayDrop], ["waycalm", T.wayCalm], ["wayreset", T.wayReset], ["wayend", T.wayEnd], ["wayaimtag", T.wayAim]]) $(id).textContent = t;
+  $("peek").addEventListener("click", () => { way.sit(); home(); modeOf("ascii"); });
+  $("peek").title = T.wayBig; $("peek").setAttribute("aria-label", T.wayBig);
+  for (const [id, t] of [["wayhint", T.wayHint], ["wayzoomtag", T.wayZoom], ["wayadd", T.wayAdd], ["waydrop", T.wayDrop], ["waycalm", T.wayCalm], ["wayshead", T.ways], ["wayaimtag", T.wayAim]]) $(id).textContent = t;
 })();

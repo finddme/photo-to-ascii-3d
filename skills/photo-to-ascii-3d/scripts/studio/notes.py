@@ -7,6 +7,7 @@ container and the agent outside it. Every file has one writer, so nothing has to
               /draft/     a copy of the code for this comment alone: the agent edits here, never the scene itself
               /steps.json what the agent is doing, with pictures in steps/ (step, look)
               /reply.json what the agent did (reply)         /verdict.json   what the user made of it (studio)
+              /deleted    the user took it off the list (studio). The files stay
 
 Any number of comments can be open. The scene changes only when the user applies one: then the difference between
 was/ and draft/ is laid over the code as it is by then (merge.py), so 1 and 4 can go in and 2, 3 and 5 stay out.
@@ -114,21 +115,43 @@ def summary(out, n, seen=None):
     if seen is None:
         seen = (_read(Path(out) / "studio" / "read.json") or {}).get("events", 0)
     end, reply, redo, steps = (_read(d / f"{x}.json") for x in ("verdict", "reply", "redo", "steps"))
-    since = (redo or note)["event"]
+    said = _read(d / "said.json") or []
+    since = max((redo or note)["event"], said[-1]["event"] if said else 0)
     fresh = [s for s in steps or [] if s["event"] == since]
     status = {"reverted": "declined"}.get(end["verdict"], end["verdict"]) if end else "replied" if reply else "working" if fresh else "read" if since < seen else "sent"
     return {k: note.get(k) for k in ("id", "text", "frame", "view", "box", "at")} | {
-        "parts": [p["label"] for p in note["parts"]], "status": status, "again": redo and redo["why"],
+        "parts": [p["label"] for p in note["parts"]], "status": status, "again": redo and redo["event"] >= since and redo["why"],
+        "talk": talk(d, note, said, reply),
         "reply": reply and reply["text"], "changed": bool(reply and reply["changed"]), "replied": reply and reply["at"],
         "steps": [{"at": s["at"], "text": s["text"], "picture": bool(s.get("picture")), "old": s["event"] != since} for s in steps or []],
         "undo": status == "applied" and (d / "draft").is_dir(),
         "apply": status in ("replied", "declined", "undone") and bool(reply and reply["changed"]) and (d / "draft").is_dir()}
 
 
+def talk(d, note, said, reply):
+    """What was said about one request, in order: [{who, text, at}]. The answers before the last one are in reply-1.json, ..."""
+    old = [_read(p) for p in sorted(d.glob("reply-*.json"), key=lambda p: int(p.stem[6:]))]
+    got = [{"who": "me", "text": note["text"], "at": session.moment(note)}, *({"who": "me", "text": s["text"], "at": s["time"]} for s in said),
+           *({"who": "agent", "text": r["text"], "at": session.moment(r)} for r in [*old, reply] if r)]
+    return sorted(got, key=lambda t: t["at"])
+
+
+def more(out, n, text):
+    """The user goes on about a request that was answered: the agent changes the same draft further."""
+    s = summary(out, n) if type(n) is int and n > 0 else None
+    if not isinstance(text, str) or not text.strip() or len(text) > 4000 or not s or s["status"] not in ("replied", "declined") or (folder(out, n) / "deleted").exists():
+        raise NoteError("note-gone")
+    d = folder(out, n)
+    (d / "reply.json").replace(d / f"reply-{1 + sum(1 for _ in d.glob('reply-*.json'))}.json")
+    (d / "verdict.json").unlink(missing_ok=True)
+    _write(d / "said.json", [*(_read(d / "said.json") or []), {"text": text.strip(), "time": time.time(), "event": session.count(out)}])
+    session.record(out, {"event": "more", "id": n})
+
+
 def listing(out):
     """Every open comment, and the last closed ones, oldest first."""
     seen = (_read(Path(out) / "studio" / "read.json") or {}).get("events", 0)
-    got = [s for s in (summary(out, n, seen) for n in numbers(out)) if s]
+    got = [s for s in (summary(out, n, seen) for n in numbers(out) if not (folder(out, n) / "deleted").exists()) if s]
     shut = [s["id"] for s in got if s["status"] in WORDS | {"undone"}][:-SHOWN]
     return [s for s in got if s["id"] not in shut]
 
@@ -136,7 +159,7 @@ def listing(out):
 def create(out, note, root, keep, pictures):
     """keep: the files a comment may change. pictures: {name: bytes}. The event comes last: it is what wakes the agent."""
     ids = numbers(out)
-    if sum(s["status"] not in WORDS | {"undone"} for s in listing(out)) >= MAX_OPEN:
+    if sum(s["status"] not in WORDS | {"undone"} and (s["changed"] or s["status"] != "replied") for s in listing(out)) >= MAX_OPEN:
         raise NoteError("too-many-notes", str(MAX_OPEN))
     n = max(ids, default=0) + 1
     d = folder(out, n)
@@ -147,7 +170,7 @@ def create(out, note, root, keep, pictures):
             shutil.copy2(p, d / sub / kept(root, p))
     for name, data in pictures.items():
         (d / name).write_bytes(data)
-    note = {"id": n, "at": _now(), **note, "pictures": {k: str((d / k).relative_to(out)) for k in pictures if k.endswith(".png")}}
+    note = {"id": n, "at": _now(), "time": time.time(), **note, "pictures": {k: str((d / k).relative_to(out)) for k in pictures if k.endswith(".png")}}
     note["event"] = session.count(out)
     _write(d / "note.json", note)
     session.record(out, {"event": "note", "id": n})
@@ -169,12 +192,45 @@ def judge(out, n, verdict, **more):
     session.record(out, {"event": verdict, "id": n, **more})
 
 
+GRACE = 10                                              # seconds in which a deletion can be taken back
+
+
+def delete(out, n):
+    """Off the list at once, whatever its state. The agent hears of it once it can no longer be taken back (`settle`). The scene never changes."""
+    s = summary(out, n) if type(n) is int and n > 0 else None
+    if not s or (folder(out, n) / "deleted").exists():
+        raise NoteError("note-gone")
+    _write(folder(out, n) / "deleted", {"until": time.time() + GRACE})
+
+
+def restore(out, n):
+    p = folder(out, n) / "deleted" if type(n) is int and n > 0 else None
+    if not p or not (_read(p) or {}).get("until"):
+        raise NoteError("note-gone")
+    p.unlink()
+
+
+def settle(out, now=False):
+    """Deletions that stay: a request that was still open ends with it."""
+    for n in numbers(out):
+        p = folder(out, n) / "deleted"
+        until = p.is_file() and p.stat().st_size and (_read(p) or {}).get("until")
+        if not until or not now and time.time() < until:
+            continue
+        _write(p, {})
+        s = summary(out, n)
+        if s and s["status"] in ("sent", "read", "working"):
+            judge(out, n, "withdrawn")
+        elif s and s["status"] == "replied":
+            judge(out, n, "declined" if s["changed"] else "closed")
+
+
 def redo(out, n, keep, root, why):
     """Back to the agent: the draft starts again from the code as it is now. The old draft and answer are kept beside it."""
     d = folder(out, n)
     k = 1 + sum(1 for _ in d.glob("draft-*"))
     (d / "draft").rename(d / f"draft-{k}")
-    (d / "reply.json").replace(d / f"reply-{k}.json")
+    (d / "reply.json").replace(d / f"reply-{1 + sum(1 for _ in d.glob('reply-*.json'))}.json")
     (d / "verdict.json").unlink(missing_ok=True)        # it may have been turned down first
     (d / "draft").mkdir()
     for p in keep:
@@ -199,6 +255,7 @@ def listening(out):
 # ---------------------------------------------------------------- the agent's side: run.py studio-wait, -step, -look, -reply
 
 THEN = {"note": "Edit only the files in `edit` (a copy for this request). Say what you are doing with run.py studio-step {path} {id} \"...\", look with run.py studio-look {path} {id}, then: run.py studio-reply {path} {id} \"what you changed\"",
+        "more": "The user goes on about request {id}: `text` is new, `said` is the talk so far. Change the same files in `edit` further, they hold your last version; look, then answer with run.py studio-reply {path} {id} \"...\"",
         "save": "The user wrote these values to the code. Keep them. next=render: the scene changed, make test frames again, look at them, and show what you found, with suggestions to try, with run.py studio-review {path} FILE.",
         "applied": "The user took your change into the scene. When no request is open any more, make test frames again (run.py test, same frames as before).",
         "declined": "The user did not want this change; the scene never had it. Nothing to undo. If no request is open now and others were applied, make test frames.",
@@ -235,7 +292,7 @@ def wait(path, limit=None):
 
 def _told(out, path, e):
     e = dict(e, then=THEN.get(e["event"], "").format(path=path.name, id=e.get("id")))
-    if e["event"] in ("note", "overlap"):
+    if e["event"] in ("note", "overlap", "more"):
         d = folder(out, e["id"])
         note = dict(_read(d / "note.json") or {})
         note.pop("event", None)
@@ -244,6 +301,11 @@ def _told(out, path, e):
         note.pop("cut_at", None)
         note["hidden"] = (note.pop("view", None) or {}).get("hidden") or []
         note["edit"] = {p.name.replace("__", "/"): str(p) for p in sorted((d / "draft").glob("*"))}
+        note.pop("time", None)
+        said, reply = _read(d / "said.json") or [], _read(d / "reply.json")
+        if said:
+            note["said"] = [{"who": t["who"], "text": t["text"]} for t in talk(d, note, said, reply)]
+            note["text"] = said[-1]["text"]
         if e["event"] == "overlap":
             note["earlier"] = str(d / (_read(d / "redo.json") or {}).get("old", "draft"))
         if (d / "verdict.json").is_file():
@@ -272,7 +334,7 @@ def step(path, n, text, picture=None):
     if not text.strip():
         raise SystemExit("say what you are doing, in the user's language")
     log = _read(d / "steps.json") or []
-    entry = {"at": time.time(), "text": text.strip()[:300], "event": (_read(d / "redo.json") or _read(d / "note.json"))["event"]}
+    entry = {"at": time.time(), "text": text.strip()[:300], "event": max(x["event"] for x in [_read(d / "note.json"), _read(d / "redo.json"), *(_read(d / "said.json") or [])] if x)}
     if picture:
         (d / "steps").mkdir(exist_ok=True)
         entry["picture"] = f"{len(log) + 1:03d}.jpg"
@@ -309,7 +371,7 @@ def reply(path, n, text):
     changed = differs(d)
     if not changed and any((d / "was" / kept(path.parent, p)).read_bytes() != p.read_bytes() for p in {m["scene"], m["code"], path}) and not session.count_since(m["out"], n):
         raise SystemExit(f"not sent: the scene itself was edited, not the copy for this request. Put the change into {d / 'draft'} and the scene back as it was.")
-    _write(d / "reply.json", {"text": text.strip(), "changed": changed, "at": _now()})
+    _write(d / "reply.json", {"text": text.strip(), "changed": changed, "at": _now(), "time": time.time()})
     print(f"request {n}: " + ("the studio now shows before and after. " if changed else "sent as an answer (nothing was changed). ")
           + "Next open request, or wait for the user with: run.py studio-wait " + path.name)
     return 0

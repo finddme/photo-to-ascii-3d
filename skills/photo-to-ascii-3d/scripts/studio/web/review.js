@@ -8,11 +8,11 @@ const found = {
   told(d) {                                                     // from every look at the server's state
     if (JSON.stringify(d) === JSON.stringify(found.data)) return;
     const at = found.data?.last?.at, first = !found.data; found.data = d;
-    if (d?.last && !d.last.old && d.last.at !== at) { if (memo.at !== "found") { found.news = true; if (!first) $("after").textContent = T.foundNew; } }
+    if (d?.last && !d.last.old && d.last.at !== at) { if (memo.at !== "found" && localStorage.getItem("studio-read") !== String(d.last.at)) { found.news = true; if (!first) $("after").textContent = T.foundNew; } }
     if (!d?.last && !d?.busy && memo.at === "found") memo.at = "values";
-    memo.sides(); found.show();
+    memo.sides(); found.show(); talk.draw();
   },
-  read() { found.news = false; found.show(); },
+  read() { found.news = false; if (found.data?.last) localStorage.setItem("studio-read", found.data.last.at); found.show(); },
 
   open: tip => Object.keys(tip.values).every(id => id === "@camera" ? !state.camera_lock : state.knobs.some(k => k.id === id && !k.locked)),
   saved: id => id === "@camera" ? state.camera : state.knobs.find(k => k.id === id).value,
@@ -35,7 +35,7 @@ const found = {
     }));
     $("foundtips").replaceChildren(...r.suggest.map(tip => {
       const li = make("li", "tip"), acts = make("div", "acts"), ok = found.open(tip), saved = ok && found.is(tip, found.saved), on = ok && !saved && found.is(tip, id => values[id]);
-      li.append(make("h3", "", tip.label), make("p", "", tip.why)); if (!ok || saved || on) li.append(make("p", "state", ok ? saved ? T.tipSaved : T.tipOn : T.tipLocked));
+      li.append(make("h3", "", tip.label), make("p", "", tip.why)); if (ok && !saved && !on && tip.values["@camera"]) { const n = Math.max(way.differ(tip.values["@camera"], values["@camera"]), way.differ(values["@camera"], tip.values["@camera"])); if (n) li.append(make("p", "with", T.tipMoves(n))); } if (!ok || saved || on) li.append(make("p", "state", ok ? saved ? T.tipSaved : T.tipOn : T.tipLocked));
       const play = button("", T.tipPlay, () => found.play(tip.from, tip.to)); play.disabled = !state.live;
       if (on) { const b = button("go", saving ? T.saving : T.save, save); b.disabled = saving; acts.append(b, play, button("", T.tipBack, () => found.set(Object.fromEntries(Object.keys(tip.values).map(id => [id, found.saved(id)]))))); }
       else if (saved) acts.append(play);

@@ -7,6 +7,7 @@ import argparse
 import ast
 import copy
 import functools
+import hashlib
 import io
 import json
 import math
@@ -95,6 +96,7 @@ class Project:
         self.stale = self._stale()
         self.knobs = [self._knob(k) for k in m["knobs"]]
         self.camera, self.camera_lock = self._written_path()
+        self.outdated = set() if draft else session.reasons(self.out, self.knobs, self._first)
 
     def close(self):
         if self.blender:
@@ -141,6 +143,16 @@ class Project:
         if name == "trail" and not (self.folder == FULL and self.has_full()):
             return lock("needs-full", value=whole(used))
         return dict(k, value=whole(used))
+
+    def _first(self, k):
+        """The value of a knob before the studio changed the scene for the first time."""
+        old = sorted((self.out / "studio" / "history").glob(f"[0-9]*-{self.m['code'].name}"))
+        try:
+            src = old[0].read_text(encoding="utf-8")
+            v = [patch.read(src, t) for t in self._targets(k)]
+        except (IndexError, OSError, ValueError, SyntaxError, patch.PatchError):
+            return k["value"]
+        return k["value"] if None in v else v if k["type"] == "color" else v[0]
 
     def _written_path(self):
         """-> (the camera path in the code, why it cannot be edited here or None)."""
@@ -209,6 +221,8 @@ class Project:
         return False
 
     def _passes(self, f):
+        if self.hold and f in self.cache:               # never thrown out: no need to wait for a picture being drawn
+            return self.cache[f]
         with self.lock:
             if f in self.cache:
                 self.cache.move_to_end(f)
@@ -225,11 +239,13 @@ class Project:
 
     def state(self):
         fps = self.render["fps"]
-        return {"title": self.m["title"], "knobs": self.knobs, "folder": self.folder, "fps": fps,
+        length = self.render["frames"] / fps
+        return {"title": self.m["title"], "knobs": [{**k, "outdated": k["id"] in self.outdated} for k in self.knobs],
+                "paths": [p for p in session.paths(self.out, self.camera) if not campath.wrong(p["keys"], length)], "folder": self.folder, "fps": fps,
                 "frames": self.render["frames"], "moments": sorted(self.files), "full": self.has_full(),
                 "file": self.m["code"].name, "photo": bool(self.m["photo"]), "grid": [self.render["cols"], self.render["rows"]],
                 "size": [self.render["cols"] * self.render["cell"][0], self.render["rows"] * self.render["cell"][1]],
-                "cell": self.render["cell"], "look": self.m["look"], "live": bool(self.blender), "stale": self.stale,
+                "cell": self.render["cell"], "look": self.m["look"], "live": bool(self.blender), "stale": self.stale, "restyle": self._behind(),
                 "camera": self.camera, "camera_lock": self.camera_lock, "loop": bool(self.render.get("loop"))}
 
     def _with(self, changes):
@@ -289,6 +305,12 @@ class Project:
             if frame not in self.stills:                # going back and forth between two scenes is slow: keep it
                 self.stills[frame] = self.look({}, frame, {"own": True, "fine": True})
             return self.stills[frame]
+        elif kind == "fresh" and self.blender:          # a small picture of the scene as it is now
+            if ("fresh", frame) not in self.stills:
+                im = Image.fromarray(self._draw({}, frame, {"own": True})["image"])
+                im.thumbnail((320, 200))
+                self.stills["fresh", frame] = self._jpeg(im)
+            return self.stills["fresh", frame]
         elif kind in ("saved", "thumb"):
             im = Image.fromarray(self.image({}, frame))
             if kind == "thumb":
@@ -590,6 +612,8 @@ class Project:
     def note_picture(self, n, kind, k=None):
         d, _ = self._noted(n)
         p = d / {"before": "before.jpg", "after": "after.jpg", "changed": "changed.jpg"}.get(kind, "?")
+        if kind == "before" and self._moved_on(d) and (d / "before-now.jpg").is_file():
+            p = d / "before-now.jpg"
         if kind == "step" and type(k) is int and k > 0:
             p = d / "steps" / f"{k:03d}.jpg"
         if not p.is_file():
@@ -603,22 +627,64 @@ class Project:
         d, _ = self._noted(n)
         if not (d / "draft").is_dir():
             raise notes.NoteError("note-gone")
-        return Project(self.path, blender=self.exe, draft=d / "draft")
+        return Project(self.path, blender=self.exe, draft=self._fitted(n, d))
 
-    def compare(self, d, note):
+    def _moved_on(self, d):
+        """Whether the scene has changed since the comment was made."""
+        return any(p.read_bytes() != (d / "was" / notes.kept(self.path.parent, p)).read_bytes() for p in self.files_of_scene())
+
+    def _fitted(self, n, d):
+        """Folder with the scene as it would be with comment n in it: its draft, or, when others went in since, the draft
+        laid over them. When the two do not fit, the draft alone."""
+        if not self._moved_on(d):
+            return d / "draft"
+        try:
+            texts = self._merged({p: p.read_bytes().decode("utf-8") for p in self.files_of_scene()}, n, False)
+        except (merge.Overlap, manifest.ManifestError, SyntaxError):
+            return d / "draft"
+        (d / "fitted").mkdir(exist_ok=True)
+        for p, text in texts.items():
+            session.write_atomic(d / "fitted" / notes.kept(self.path.parent, p), text)
+        return d / "fitted"
+
+    def mark(self, n):
+        """Changes whenever the draft does, or the scene under it."""
+        d = self._noted(n)[0]
+        if not self._moved_on(d):
+            return notes.stamp(d)
+        return notes.stamp(d) + "+" + hashlib.sha256(b"\0".join(p.read_bytes() for p in self.files_of_scene())).hexdigest()[:16]
+
+    def _basis(self, d, note):
+        """What to compare with: the scene as it is now, from where the comment was made. -> name of the kept cells"""
+        if not self._moved_on(d) or self._fitted(note["id"], d).name == "draft":
+            (d / "before-now.jpg").unlink(missing_ok=True)
+            return "cells.npz"
+        f = min(note["frame"], self.render["frames"])
+        self.space({}, f)
+        got = self._draw({}, f, self._stand(note))
+        cells, here = self._cells(got), np.load(d / "cells.npz")["here"]
+        (d / "before-now.jpg").write_bytes(self._jpeg(Image.fromarray(got["image"]))[0])
+        (d / "cells-now.npz").write_bytes(self._npz(cells, here if here.shape == cells["part"].shape else np.zeros(cells["part"].shape, bool)))
+        return "cells-now.npz"
+
+    def _stand(self, note):
+        """The view of a comment, for the scene that is open."""
+        names, view, cut = {g["label"]: i for i, g in enumerate(self.groups)}, note["view"], np.asarray(note.get("cut_at") or np.zeros((0, 3)))
+        cut = [i for i, c in enumerate(self.centers) if (np.abs(cut - c).max(-1) < 2e-3).any()] if len(cut) else []
+        return {**view, "hide": [names[x] for x in view.get("hidden") or [] if x in names], "cut": cut, "fine": True, "empty": True}
+
+    def compare(self, d, note, mark, cells="cells.npz"):
         """Called on a draft: the scene from where the comment was made, and how much changed that the user had not picked."""
         values = {k["id"]: k["tried"] for k in note["unsaved"] if any(k["id"] == x["id"] and not x["locked"] for x in self.knobs)}
         path = next((k["tried"] for k in note["unsaved"] if k["id"] == CAMERA), None)
         if path is not None and not self.camera_lock and self.camera == note["unsaved"][-1]["saved"] and not campath.wrong(path, self.render["frames"] / self.render["fps"]):
             values[CAMERA] = path                       # unless the draft itself changes the path
+        if cells != "cells.npz":                        # the scene has moved on: only this change, on what is there now
+            values = {}
         f = min(note["frame"], self.render["frames"])
-        mark = notes.stamp(d)
         self.space(values, f)                           # names and numbers of the objects: they may have moved
-        names, view = {g["label"]: i for i, g in enumerate(self.groups)}, note["view"]
-        cut = np.asarray(note.get("cut_at") or np.zeros((0, 3)))
-        cut = [i for i, c in enumerate(self.centers) if (np.abs(cut - c).max(-1) < 2e-3).any()] if len(cut) else []
-        got = self._draw(values, f, {**view, "hide": [names[x] for x in view.get("hidden") or [] if x in names], "cut": cut, "fine": True, "empty": True})
-        now, was = self._cells(got), np.load(d / "cells.npz")
+        got = self._draw(values, f, self._stand(note))
+        now, was = self._cells(got), np.load(d / cells)
         im = Image.fromarray(got["image"])
         info = {"outside": None, "inside": None, "picked": bool(was["here"].any()), "draft": mark}
         if was["part"].shape == now["part"].shape:
@@ -639,7 +705,7 @@ class Project:
         d, note = self._noted(n)
         p = self.draft(n)
         try:
-            info, im, colour = p.compare(d, note)
+            info, im, colour = p.compare(d, note, self.mark(n), self._basis(d, note))
             im.save(d / "now.png")
             colour.save(d / "now-color.png")
             made = [d / "now.png", d / "now-color.png"]
@@ -660,8 +726,10 @@ class Project:
             info = json.loads((d / "review.json").read_text())
         except (OSError, ValueError):
             info = {}
-        if info.get("draft") != notes.stamp(d):
-            info = trial().compare(d, note)[0]
+        mark = self.mark(n)
+        if info.get("draft") != mark:
+            cells = self._basis(d, note)
+            info = trial().compare(d, note, mark, cells)[0]
         return {k: info[k] for k in ("outside", "inside", "picked")}
 
     def files_of_scene(self):
@@ -809,7 +877,15 @@ class Project:
             self.stale, self.stills = self._stale(), {}
             step = "render" if self.stale else "restyle" if self.has_full() else "none"
             session.record(self.m["out"], {"event": "save", "file": code.name, "frame": frame, "changed": changed, "next": step})
-            return {"changed": changed, "next": step, "stale": self.stale}
+            self.outdated = session.reasons(self.out, self.knobs, self._first)
+            return {"changed": changed, "next": step, "stale": self.stale, "paths": self.state()["paths"], "outdated": sorted(self.outdated)}
+
+    def _behind(self):
+        """Converter values were saved after the video was made, and its passes are still good: it can be made again."""
+        film = self.m["out"] / f"{self.m['scene'].stem}.mp4"
+        if self.stale or not self.has_full() or not film.is_file():
+            return False
+        return any(e.get("event") == "save" and e.get("next") == "restyle" and e.get("changed") and session.moment(e) > film.stat().st_mtime for e in session.events(self.out))
 
     def restyle_args(self):
         return ["restyle", str(self.m["scene"]), "--out", str(self.m["out"])]

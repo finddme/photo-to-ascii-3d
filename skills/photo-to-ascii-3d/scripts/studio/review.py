@@ -100,9 +100,5 @@ def current(out):
     busy = False
     if last >= 0 and log[last]["event"] == "save" and log[last].get("next") == "render" and (not got or old):
         seen = (_read(Path(out) / "studio" / "read.json") or {}).get("events", 0)
-        try:
-            age = time.time() - time.mktime(time.strptime(log[last]["at"], "%Y-%m-%dT%H:%M:%S"))
-        except (KeyError, ValueError):
-            age = PATIENCE
-        busy = seen > last and age < PATIENCE
+        busy = seen > last and time.time() - session.moment(log[last]) < PATIENCE
     return {"busy": busy, "last": got and {**{k: got[k] for k in ("text", "items", "suggest", "at")}, "old": old}}

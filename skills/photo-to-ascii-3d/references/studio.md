@@ -1,8 +1,8 @@
 # The studio: values, look-around and requests
 
 `run.py studio studio.json` opens a page where the user turns a few values you
-picked, looks round the scene, bends the camera path, and draws a box on a part to tell you what to
-change. You work with files and six commands; the page is for the user.
+picked, looks round the scene, bends the camera path, and tells you in a chat what to change,
+with a box on a part or without. You work with files and six commands; the page is for the user.
 
 | Command | What it does |
 |---|---|
@@ -16,7 +16,7 @@ change. You work with files and six commands; the page is for the user.
 
 The server needs test frames (`run.py test`). In Docker add `--host 0.0.0.0`
 to the server and `-p 127.0.0.1:8765:8765` to `docker run`, never a wider
-address. `studio-wait`, `studio-step`, `studio-review` and `studio-reply` only read and write files, so they
+address (`mirror.py` finds the page on port 8765; for another one set `ASCII_STUDIO_PORT` where Claude Code runs). `studio-wait`, `studio-step`, `studio-review` and `studio-reply` only read and write files, so they
 also work outside the container. Started inside it, they print paths of the
 container (`/work/out/...`): the same files are in the mounted folder.
 
@@ -49,7 +49,9 @@ container (`/work/out/...`): the same files are in the mounted folder.
 ```
 
 - Write `title`, `label`, `why` and the part labels in the user's language.
-  `why` says what you see in the picture, not what the number does.
+  `why` says what you see in the picture, not what the number does. After the
+  user saved another number, the page shows it as the first reason; write it again
+  when you look at the new frames, or empty it when the point is settled.
 - Paths stay inside the folder of `studio.json`. `photo` is optional.
 - `target`, shown at once: `RENDER.` + `exposure` `gamma` `floor` `saturation`
   `edge_min` `crease_min` `crease` `gap` `gap_rel` `glint_at` `fog` `dust`
@@ -78,6 +80,13 @@ environment does not call you back, run it in the foreground (it simply blocks;
 `--limit 300` ends it after five minutes with no events), or run
 `studio-wait --limit 1` when the user says they are done.
 
+The user talks to you on the page. What you write and do while a request is open appears there as it
+happens, through hooks that come with the plugin's `studio` skill: if you came here without that skill, invoke it
+once. The page gets your words, the name of each tool, file names, the `description` of a Bash call and the lines you change in a
+request's copy; never commands, results or whole paths. So before each piece of work say in one short sentence, in the
+user's language, what you are about to do or what you see, and write `description` in that language too. Do not ask the user
+back to this window, except when Claude Code itself needs a permission.
+
 ## 3. When it ends
 
 Each event has a `then` line. More than one event can come at once; read all.
@@ -92,7 +101,7 @@ button; it can also be your job when the user asks) or `render` (the scene
 changed: run `test` again, then the usual gates).
 
 A change with the id `@camera` is the camera path: the user dragged points of it
-(Look around, "Camera path"). It stands in the code as `RENDER["camera"]`, one
+(the "Camera" tab). It stands in the code as `RENDER["camera"]`, one
 line per point, and `render_all` lays it over the camera that `update` places:
 `move` is metres added to its place, `aim` metres added to the point it looks at
 (`dist` metres ahead), `zoom` a factor for the lens. A row of zeros keeps the
@@ -104,6 +113,8 @@ the old camera, such as lights that follow it round a tree, keeps its old timing
 Say what you find, on the page (below). When you change the camera in `update` later, the edit still
 adds to it: read both together, and set `"camera": []` only when the user agrees.
 To move the camera yourself for a request, change `update` or these rows in your copy.
+The tab lists every path that was saved, and the scene's own; the user can play an
+older one and go back to it. That too comes as a `save` with `@camera`.
 
 Put what you found on the page with `studio-review`, not only in the chat. Until
 then the page says that you are looking. Write a JSON file anywhere outside `out/studio/`:
@@ -139,7 +150,7 @@ the difference over the scene when the user applies it.
 | `pictures.ascii.png`, `marked.png` | what the user saw, and Blender's colours with the box (white) and the picked objects (orange). Open both, for every request |
 | `parts` | what was picked: how many `objects` `of` how many, how much of the box they fill, `made_by` with the lines that made them (`line: code`, the call itself first, its callers after) and the `centers` of some of them |
 | `also` | what else can be seen in the box but was not picked, in the same form. The text may well mean one of these. `objects` can be too high here: small things of one kind are counted as a whole |
-| `box` | left, top, right, bottom as shares (0 to 1) of the picture; null when the user picked a part without a box |
+| `box` | left, top, right, bottom as shares (0 to 1) of the picture; null when the user picked a part without a box, or nothing at all: then `parts` is empty too and the text says what is meant. It may be about a value, the light or the camera |
 | `frame`, `seconds` | the moment |
 | `camera` | `original`: false means the user had walked away from the camera of the video. `eye` and `toward` are where they stood and looked; `place` is the point in the scene, null when nothing was built there |
 | `hidden` | parts the user had switched off in the list; they are still in the scene |
@@ -200,8 +211,13 @@ then sends a new request.
 | `declined` | not wanted; the scene never had it. The user can still apply it later. If it was the last open one and others were applied, the test frames are due now |
 | `undone` | taken out of the scene again. Other applied changes stay. Test frames again, as above |
 | `overlap` | it changes the same lines as one that was applied first, or the two do not run together. `edit` holds the code with the other one in it, `earlier` is the folder with your first version. Make the change again in `edit`, look, and reply |
+| `more` | the user goes on about a request you answered ("a bit more"). `text` is new, `said` the talk so far. `edit` still holds your last version: change it further, look, and reply. It counts as open again |
 | `withdrawn` | stop working on it |
 | `closed` | the user read your answer |
+
+The user can also delete a request. An open one ends as `withdrawn`, `declined` or
+`closed` first; deleting an applied one never changes the scene. Its number is not used again.
+Before and after are always shown on the scene as it is now, with your draft laid over it.
 
 A closed request takes no more replies. If a declined change needs another try and
 the user has not said what was wrong, ask in the chat.

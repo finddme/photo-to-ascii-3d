@@ -196,24 +196,31 @@ Ask Claude to "open the studio" once there are test frames. It looks at them,
 picks three to six values that would help most, and opens a page on your
 machine (`http://127.0.0.1:8765`):
 
-- **Tune:** turn the values with the picture beside the photo or the saved
+The picture is either the *video* or your *own view*: go round the scene from any
+side and at any moment, as solid shapes drawn by the browser, or as characters,
+drawn by Blender once the camera rests. Beside it are four tabs:
+
+- **Values:** turn the values with the picture beside the photo or the saved
   version. *Save* changes only those numbers in `scene.py`.
-- **Look around:** go round the scene from any side and at any moment, as solid
-  shapes drawn by the browser, or as characters, drawn by Blender once the
-  camera rests.
-- **Camera path:** see the way the camera goes as a line, drag its points and
+- **Camera:** see the way the camera goes as a line, drag its points and
   what it looks at, and zoom, with the video picture beside it. Only the piece
   up to the neighbouring points bends; the full render follows the same path.
   *Play as in the video* shows it through the video's camera, before or after saving.
+  Every saved path stays in a list: play an older one, or go back to it.
 - **Review:** after a save Claude looks at the scene and lists what it saw. Click
   a time to play that part, try a suggestion with one click, then save it or undo it.
-- **Pick an area:** draw a box, say what should change, and send it; send as
-  many as you like. Claude works on a copy for each one, and the page shows
-  what it is doing, with pictures on the way. Compare before and after, walk
+- **Chat:** say what should change, for the whole picture, a box you draw or an object
+  you click; send as many as you like, and go on with "a bit more" after an answer.
+  Claude works on a copy for each one, and you see it at work: what it says, the
+  steps it takes, the lines it changes, and pictures on the way. Compare before and after, walk
   round in the draft, and apply only the ones you want: 1 and 4 of five, say.
   An applied one can be taken out again later without touching the others.
+  Requests you no longer need can be deleted; the scene stays as it is.
 
-The page talks only to a server on your own machine. The final video changes
+The chat reaches the Claude Code session that opened the studio, so keep that one
+open; permissions are still asked there. Its steps are shown by hooks that run only
+in that session, and only while a request is open. The page talks only to a server
+on your own machine. The final video changes
 after the next full render (or `restyle`, for converter values).
 
 ## License
