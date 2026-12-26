@@ -196,7 +196,7 @@ Ask Claude to "open the studio" once there are test frames. It looks at them,
 picks three to six values that would help most, and opens a page on your
 machine (`http://127.0.0.1:8765`):
 
-The picture is either the *video* or your *own view*: go round the scene from any
+The picture is either the *Video* or *Explore*: go round the scene from any
 side and at any moment, as solid shapes drawn by the browser, or as characters,
 drawn by Blender once the camera rests. Beside it, in a panel you can make wider or
 narrower by its edge, are four tabs:
@@ -208,7 +208,7 @@ narrower by its edge, are four tabs:
   up to the neighbouring points bends; the full render follows the same path.
   *Preview* shows it through the video's camera, before or after saving.
   Every saved path stays in a list: play an older one, or go back to it.
-- **AI review:** press *Request review*, or save a change to the camera or the scene: Claude looks at the whole video,
+- **AI Review:** press *Request review*, or save a change to the camera or the scene: Claude looks at the whole video,
   lists what it saw and suggests what would make it better. Click
   a time to play that part, try a suggestion with one click, then save it or undo it.
 - **Chat:** say what should change, for the whole picture, a box you draw (*Select area*, below the message) or an object
@@ -222,7 +222,8 @@ narrower by its edge, are four tabs:
 The chat reaches the Claude Code session that opened the studio, so keep that one
 open; permissions are still asked there. Its steps are shown by hooks that run only
 in that session, and only while a request is open. The page talks only to a server
-on your own machine. *Make video*, at the top, tells
+on your own machine. The page is in English; under *?* you can switch it to Korean. Claude answers in
+the language you write in. *Make video*, at the top, tells
 how long the full render takes, going by the last frames made on your machine, and hands it
 to Claude once you confirm; the page then counts the frames.
 

@@ -292,8 +292,20 @@ def wait(path, limit=None):
         time.sleep(0.5)
 
 
+def _words(out, n):
+    """The talk about request n."""
+    d = folder(out, n)
+    note = _read(d / "note.json")
+    return talk(d, note, _read(d / "said.json") or [], _read(d / "reply.json")) if note else []
+
+
 def _told(out, path, e):
     e = dict(e, then=THEN.get(e["event"], "").format(path=path.name, id=e.get("id")))
+    if e["event"] in ("save", "review", "render"):      # a button was pressed: nothing here shows which language the user writes in
+        last = [t["text"] for i in numbers(out)[-1:] for t in _words(out, i) if t["who"] == "me"]
+        e["then"] += " Write to the user in the language of `their_last_words`." if last else " Write to the user in the language you speak with them in Claude Code."
+        if last:
+            e["their_last_words"] = last[-1][:200]
     if e["event"] in ("note", "overlap", "more"):
         d = folder(out, e["id"])
         note = dict(_read(d / "note.json") or {})
