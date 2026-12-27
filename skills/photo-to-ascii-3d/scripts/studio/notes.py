@@ -10,6 +10,9 @@ container and the agent outside it. Every file has one writer, so nothing has to
               /reply.json what the agent did (reply)         /verdict.json   what the user made of it (studio)
               /deleted    the user took it off the list (studio). The files stay
 
+A folder with several projects (shelf.py) has open.json, listening and handed once for all, in its `.studio`: then one
+`studio-wait` hears of every project, and `handed` names the one the agent took something from last.
+
 Any number of comments can be open. The scene changes only when the user applies one: then the difference between
 was/ and draft/ is laid over the code as it is by then (merge.py), so 1 and 4 can go in and 2, 3 and 5 stay out.
 When two of them changed the same lines, the later one goes back to the agent on top of the new code (redo.json).
@@ -18,6 +21,7 @@ import ast
 import hashlib
 import json
 import os
+import shlex
 import shutil
 import sys
 import time
@@ -28,6 +32,7 @@ from studio import manifest, session
 BEAT, GONE = 2, 15                                      # seconds between signs of life, and when they count as missing
 AT_WORK = 10 * 60                                       # seconds without a sign for which an agent that took something still counts as there
 MAX_OPEN, SHOWN = 20, 30                                # comments open at once; closed ones the page still lists
+SIGNS = ".studio"                                       # in a folder of projects: where the signs of life are
 WORDS = {"applied", "declined", "withdrawn", "closed"}  # how a comment ends. An applied one can later be `undone`
 
 
@@ -57,6 +62,11 @@ def _alive(path, now=None, gone=GONE):
         return (now or time.time()) - Path(path).stat().st_mtime < gone
     except OSError:
         return False
+
+
+def _home(out):
+    """Where the signs of life are: `out` of a project, or SIGNS of a folder of projects."""
+    return Path(out) if Path(out).name == SIGNS else Path(out) / "studio"
 
 
 def _beat(path):
@@ -243,22 +253,27 @@ def redo(out, n, keep, root, why):
 
 
 def beat(out):
-    _beat(Path(out) / "studio" / "open.json")
+    _beat(_home(out) / "open.json")
 
 
 def gone(out):
-    (Path(out) / "studio" / "open.json").unlink(missing_ok=True)
+    (_home(out) / "open.json").unlink(missing_ok=True)
 
 
 def listening(out):
     """True: the agent waits for the user. "busy": it took something and is still at it, so it will see the rest later."""
-    home = Path(out) / "studio"
+    home = _home(out)
     return _alive(home / "listening") or ("busy" if _alive(home / "handed", gone=AT_WORK) else False)
+
+
+def taken(out):
+    """What the agent took last in a folder of projects: {"project", "at"}."""
+    return _read(_home(out) / "handed") or {}
 
 
 def sign(out):
     """The agent did something while it was at work."""
-    handed = Path(out) / "studio" / "handed"
+    handed = _home(out) / "handed"
     if handed.exists():
         handed.touch()
 
@@ -278,26 +293,57 @@ THEN = {"note": "Edit only the files in `edit` (a copy for this request). Say wh
         "overlap": "This change touches the same lines as one the user applied first. `edit` now holds the code with that one in it; your earlier version is in `earlier`. Make the change again there, look, and reply."}
 
 
+def _places(path, shelf):
+    """-> [(name or None, studio.json, its folder out, how the agent is to write that studio.json)]"""
+    if shelf is None:
+        return [(None, path, manifest.load(path)["out"], path.name)]
+    from studio.shelf import names
+    got = []
+    for name in names(shelf):
+        p = shelf / name / "studio.json"
+        try:
+            got.append((name, p, manifest.load(p)["out"], shlex.quote(str(p))))
+        except manifest.ManifestError:                  # being written, or broken: the home page says so
+            pass
+    return got
+
+
+def _news(path, out, written):
+    """What the user did in one project since the agent last looked. From then on it counts as read."""
+    events, seen = session.events(out), (_read(out / "studio" / "read.json") or {}).get("events", 0)
+    if len(events) <= seen:
+        return []
+    fresh = [_told(out, path, written, e) for e in events[seen:]]
+    for i, e in enumerate(fresh):
+        if e["event"] in ("render", "review") and any(x["event"] == "cancel" and x.get("what") == e["event"] for x in fresh[i:]):
+            e["then"] = "Already taken back: nothing to do."
+    _write(out / "studio" / "read.json", {"events": len(events)})
+    return fresh
+
+
 def wait(path, limit=None):
-    """Blocks until the user has done something, prints it as JSON and ends. What happened in between is not lost."""
+    """Blocks until the user has done something, prints it as JSON and ends. What happened in between is not lost.
+    path: a studio.json, or a folder of projects: then each event says which `project` it is about."""
+    from studio.shelf import root
     path = Path(path).resolve()
-    out = manifest.load(path)["out"]
-    home, start = out / "studio", time.time()
+    shelf = root(path)
+    if shelf is None:
+        path = path / "studio.json" if path.is_dir() else path
+        if _alive(path.parent.parent / SIGNS / "open.json"):      # the studio has the whole folder open: the user may go to another project
+            shelf = path.parent.parent
+    home, start = shelf / SIGNS if shelf else manifest.load(path)["out"] / "studio", time.time()
     seen_open = False
     (home / "handed").unlink(missing_ok=True)
     while True:
         _beat(home / "listening")
-        events, seen = session.events(out), (_read(home / "read.json") or {}).get("events", 0)
-        if len(events) > seen:
-            fresh = [_told(out, path, e) for e in events[seen:]]
-            for i, e in enumerate(fresh):
-                if e["event"] in ("render", "review") and any(x["event"] == "cancel" and x.get("what") == e["event"] for x in fresh[i:]):
-                    e["then"] = "Already taken back: nothing to do."
-            _write(home / "read.json", {"events": len(events)})
-            _beat(home / "handed")
+        got, places = [], _places(path, shelf)
+        for name, p, out, written in places:
+            got += [{"project": name, **e} if name else e for e in _news(p, out, written)]
+        if got:
+            _write(home / "handed", {"project": got[-1].get("project"), "at": time.time()})
             (home / "listening").unlink(missing_ok=True)
-            print(json.dumps({"studio": "open" if _alive(home / "open.json") else "closed", "events": fresh,
-                              "still_open": [s["id"] for s in listing(out) if s["status"] in ("read", "working")]}, ensure_ascii=False, indent=2))
+            still = [{"project": name, "id": s["id"]} if name else s["id"] for name, _, out, _ in places for s in listing(out) if s["status"] in ("read", "working")]
+            print(json.dumps({"studio": "open" if _alive(home / "open.json") else "closed", "events": got, "still_open": still}, ensure_ascii=False, indent=2))
             return 0
         now_open = _alive(home / "open.json")
         seen_open = seen_open or now_open
@@ -309,6 +355,18 @@ def wait(path, limit=None):
         time.sleep(0.5)
 
 
+def whole(path):
+    """What to give studio-wait: the folder of projects while a studio has that open, else this studio.json."""
+    path = Path(path).resolve()
+    shelf = path.parent.parent
+    return shlex.quote(str(shelf)) if _alive(shelf / SIGNS / "open.json") else path.name
+
+
+def _signed(path, out):
+    sign(out)
+    sign(path.parent.parent / SIGNS)
+
+
 def _words(out, n):
     """The talk about request n."""
     d = folder(out, n)
@@ -316,8 +374,8 @@ def _words(out, n):
     return talk(d, note, _read(d / "said.json") or [], _read(d / "reply.json")) if note else []
 
 
-def _told(out, path, e):
-    e = dict(e, then=THEN.get(e["event"], "").format(path=path.name, id=e.get("id")))
+def _told(out, path, written, e):
+    e = dict(e, then=THEN.get(e["event"], "").format(path=written, id=e.get("id")))
     if e["event"] in ("save", "review", "render"):      # a button was pressed: nothing here shows which language the user writes in
         last = [t["text"] for i in numbers(out)[-1:] for t in _words(out, i) if t["who"] == "me"]
         e["then"] += " Write to the user in the language of `their_last_words`." if last else " Write to the user in the language you speak with them in Claude Code."
@@ -371,7 +429,7 @@ def step(path, n, text, picture=None):
         entry["picture"] = f"{len(log) + 1:03d}.jpg"
         (d / "steps" / entry["picture"]).write_bytes(picture)
     _write(d / "steps.json", [*log, entry])
-    sign(d.parents[2])
+    _signed(path, d.parents[2])
     return 0
 
 
@@ -404,9 +462,9 @@ def reply(path, n, text):
     if not changed and any((d / "was" / kept(path.parent, p)).read_bytes() != p.read_bytes() for p in {m["scene"], m["code"], path}) and not session.count_since(m["out"], n):
         raise SystemExit(f"not sent: the scene itself was edited, not the copy for this request. Put the change into {d / 'draft'} and the scene back as it was.")
     _write(d / "reply.json", {"text": text.strip(), "changed": changed, "at": _now(), "time": time.time()})
-    sign(m["out"])
+    _signed(path, m["out"])
     print(f"request {n}: " + ("the studio now shows before and after. " if changed else "sent as an answer (nothing was changed). ")
-          + "Next open request, or wait for the user with: run.py studio-wait " + path.name)
+          + "Next open request, or wait for the user with: run.py studio-wait " + whole(path))
     return 0
 
 

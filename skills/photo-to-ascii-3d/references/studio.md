@@ -6,8 +6,8 @@ with a box on a part or without. You work with files and six commands; the page 
 
 | Command | What it does |
 |---|---|
-| `run.py studio studio.json` | the server and the page. Run it in the background; it prints the address |
-| `run.py studio-wait studio.json` | ends as soon as the user did something, and prints it as JSON |
+| `run.py studio FOLDER` | the server and the page. FOLDER is one project (the folder with its `studio.json`), or a folder with several projects in it: see "Several projects". Run it in the background; it prints the address |
+| `run.py studio-wait FOLDER` | the same FOLDER: ends as soon as the user did something, and prints it as JSON |
 | `run.py studio-step studio.json ID "TEXT"` | one line on the page: what you are doing about request ID |
 | `run.py studio-look studio.json ID ["TEXT"] [--frames 60,180]` | draws your draft for request ID from where it was made, prints the paths (needs Blender). The page shows the picture as a step, with TEXT. `--frames` adds moments of the video |
 | `run.py studio-reply studio.json ID "TEXT"` | your answer to request ID; the page then shows before and after |
@@ -19,6 +19,23 @@ to the server and `-p 127.0.0.1:8765:8765` to `docker run`, never a wider
 address (`mirror.py` finds the page on port 8765; for another one set `ASCII_STUDIO_PORT` where Claude Code runs). `studio-wait`, `studio-step`, `studio-review` and `studio-reply` only read and write files, so they
 also work outside the container. Started inside it, they print paths of the
 container (`/work/out/...`): the same files are in the mounted folder.
+
+### Several projects
+
+Given a folder that has no `studio.json` itself, the studio opens on a home page with
+every project directly inside it (each a subfolder with a `studio.json`; nothing deeper is
+looked at). The user opens one there and changes to another at the name on the top
+left; you do nothing for that. Take this form when the user has more than one project
+side by side or asks for the list, and the form with one project otherwise.
+
+- Run one `studio-wait` on the same folder. It hears of all projects, so it does not
+  matter which one the user has open.
+- Every event then has a `project`, the name of its subfolder, and `still_open` lists
+  `{"project", "id"}`. Request 1 of one project is not request 1 of another: use the
+  paths of the event, and copy the commands in `then` as they are.
+- Where this text says `studio.json`, `scene.py` or `out`, it means those of that project.
+- A new subfolder with a `studio.json` shows up on the home page by itself. Write that file last,
+  after the test frames. One the studio cannot read is shown as "Cannot be opened", with the reason.
 
 ## 1. Pick the values
 

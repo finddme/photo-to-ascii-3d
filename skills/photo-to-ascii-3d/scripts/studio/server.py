@@ -20,12 +20,13 @@ import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
-from studio import film, mirror, notes, review
+from studio import film, manifest, mirror, notes, review, shelf
 
 WEB = Path(__file__).resolve().parent / "web"
-STATIC = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"), "/space.js": ("space.js", "text/javascript"),
+PAGE, HOME = ("index.html", "text/html"), ("home.html", "text/html")
+STATIC = {"/base.js": ("base.js", "text/javascript"), "/shelf.js": ("shelf.js", "text/javascript"), "/home.js": ("home.js", "text/javascript"), "/app.js": ("app.js", "text/javascript"), "/space.js": ("space.js", "text/javascript"),
           "/look.js": ("look.js", "text/javascript"), "/memo.js": ("memo.js", "text/javascript"), "/way.js": ("way.js", "text/javascript"), "/chat.js": ("chat.js", "text/javascript"), "/review.js": ("review.js", "text/javascript"), "/film.js": ("film.js", "text/javascript"), "/split.js": ("split.js", "text/javascript"), "/style.css": ("style.css", "text/css")}
 LOCAL = {"127.0.0.1", "localhost"}
 STATIC |= {f"/{n}": (n, "font/woff2") for n in (f"Pretendard-{w}.subset.woff2" for w in ("Regular", "Medium", "SemiBold"))}
@@ -38,11 +39,55 @@ class Interrupted(Exception):
     code, detail = "interrupted", ""
 
 
-class Studio:
-    """The open project, reloaded when studio.json changes, and the one restyle job."""
+class Site:
+    """The files of the page, as they were when the server started: a page must not be newer than its server."""
 
-    def __init__(self, open_project, path, run):
-        self.open_project, self.path, self.run = open_project, Path(path).resolve(), run
+    def __init__(self):
+        self.pages = {n: (WEB / n).read_bytes() for n, _ in (PAGE, HOME, *STATIC.values())}
+        self.files = self._files()
+        self.version = hashlib.sha256(b"".join(self.pages.values())).hexdigest()[:12]
+
+    @staticmethod
+    def _files():
+        """What the studio is made of. Another answer later: it was updated and wants a restart."""
+        return {str(p): p.stat().st_mtime_ns for d in (WEB, WEB.parent) for p in d.iterdir() if p.is_file()}
+
+    def facts(self):
+        return {"version": self.version, "updated": self._files() != self.files}
+
+
+class Job:
+    """The one restyle of a project. It goes on when the user turns to another project."""
+
+    def __init__(self):
+        self.lock, self.process, self.state = threading.Lock(), None, {"state": "idle", "detail": ""}
+
+    def running(self):
+        return self.state["state"] == "running"
+
+    def start(self, command):
+        with self.lock:
+            if self.running():
+                return
+            self.process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            self.state = {"state": "running", "detail": ""}
+        threading.Thread(target=self._watch, daemon=True).start()
+
+    def _watch(self):
+        out = self.process.communicate()[0].strip().splitlines()
+        self.state = {"state": "failed" if self.process.returncode else "done", "detail": out[-1] if out else ""}
+
+    def stop(self):
+        if self.process and self.process.poll() is None:
+            self.process.terminate()
+
+
+class Studio:
+    """The open project, reloaded when studio.json changes."""
+
+    def __init__(self, open_project, path, run, site=None, job=None, talk=None, home=None):
+        """home: the signs of life of the folder of projects this one is in. job and talk (its Mirror) outlive this object there."""
+        self.open_project, self.path, self.run, self.home = open_project, Path(path).resolve(), run, home
         self.reloading, self.drawing, self.ticket_lock = threading.RLock(), threading.RLock(), threading.Lock()      # taken in this order
         self.tickets, self.revision, self.error = {}, 1, None
         self.comparing, self.comparing_lock = None, threading.Lock()      # the comparison being drawn: {"ahead": nobody looks at it yet, "stop"}
@@ -50,23 +95,18 @@ class Studio:
         self.seen = None
         self.project = open_project(self.path)
         self.seen = self._signs()
-        self.job, self.job_state = None, {"state": "idle", "detail": ""}
-        self.last = time.monotonic()
+        self.site, self.job = site or Site(), job or Job()
         self.closed = threading.Event()
         notes.settle(self.project.out, True)
         notes.beat(self.project.out)
         threading.Thread(target=self.beat, daemon=True).start()
-        self.pages = {n: (WEB / n).read_bytes() for n, _ in STATIC.values()}      # kept as they are now: a page must not be newer than its server
-        self.files = self._files()
-        self.version = hashlib.sha256(b"".join(self.pages.values())).hexdigest()[:12]
-        self.mirror = mirror.Mirror(lambda n: notes.folder(self.project.out, n))
-        self.mirror.load([s["id"] for s in notes.listing(self.project.out)])
+        self.mirror = talk or self._talk()
         self.boot = secrets.token_hex(4)                # lets an open page notice that the server was restarted
 
-    @staticmethod
-    def _files():
-        """What the studio is made of. Another answer later: it was updated and wants a restart."""
-        return {str(p): p.stat().st_mtime_ns for d in (WEB, WEB.parent) for p in d.iterdir() if p.is_file()}
+    def _talk(self):
+        got = mirror.Mirror(lambda n: notes.folder(self.project.out, n))
+        got.load([s["id"] for s in notes.listing(self.project.out)])
+        return got
 
     def _signs(self):
         def at(p):
@@ -78,7 +118,7 @@ class Studio:
 
     def refresh(self):
         """studio.json written again, a finished `run.py test`, or a full render that ended or began (that deletes the frames of the last one)."""
-        if not self.reloading.acquire(blocking=False):  # it is being read, or a comment is going in: the last good state will do
+        if self.closed.is_set() or not self.reloading.acquire(blocking=False):  # it is being read, or a comment is going in: the last good state will do
             return
         try:
             now = self._signs()
@@ -100,7 +140,11 @@ class Studio:
 
     def state(self):
         self.refresh()
-        return {**self.project.state(), "notes": notes.listing(self.project.out), "listening": notes.listening(self.project.out), "review": review.current(self.project.out), "revision": f"{self.boot}/{self.revision}", "error": self.error, "job": self.job_state, "version": self.version, "updated": self._files() != self.files}
+        return {**self.project.state(), "notes": notes.listing(self.project.out), "listening": self.listening(), "review": review.current(self.project.out), "revision": f"{self.boot}/{self.revision}", "error": self.error, "job": self.job.state, **self.site.facts()}
+
+    def listening(self):
+        got = [notes.listening(d) for d in (self.project.out, self.home) if d]
+        return any(g is True for g in got) or ("busy" if "busy" in got else False)
 
     def newest(self, kind, work):
         """work(project), or None when a newer request of this kind came in while this one waited."""
@@ -116,6 +160,7 @@ class Studio:
         if kind in ("photo", "thumb"):                  # no Blender needed: do not wait for it
             return self.project.still(kind, frame)
         with self.drawing:
+            self._here()
             return self.project.still(kind, frame)
 
     @contextlib.contextmanager
@@ -131,9 +176,15 @@ class Studio:
                         if p and getattr(p, "blender", None):
                             p.blender.stop()
         try:
+            self._here()
             yield
         finally:
             self.drawing.release()
+
+    def _here(self):
+        """While drawing: the user went to another project meanwhile, and Blender with them."""
+        if self.closed.is_set():
+            raise Interrupted
 
     def alone(self, work):
         """Something the user asked for."""
@@ -147,6 +198,7 @@ class Studio:
                 raise Interrupted
             return self.draft(n)
         with self.drawing:
+            self._here()
             c = self.comparing = {"ahead": ahead, "stop": False}
             try:
                 return self.project.review(n, trial)
@@ -202,7 +254,7 @@ class Studio:
 
     def film(self):
         """The user pressed "Make the video": the agent does it, unless the studio is making one from the passes there are."""
-        if self.job_state["state"] != "running":
+        if not self.job.running():
             film.ask(self.project.out, self.project.state()["film"])
         return self.state()
 
@@ -247,32 +299,148 @@ class Studio:
                 pass
 
     def restyle(self):
-        with self.ticket_lock:
-            if self.job_state["state"] == "running":
-                return
-            self.job_state = {"state": "running", "detail": ""}
-            self.job = subprocess.Popen([sys.executable, *self.run, *self.project.restyle_args()], stdout=subprocess.PIPE,
-                                        stderr=subprocess.STDOUT, text=True)
-        threading.Thread(target=self._watch, args=(self.job,), daemon=True).start()
+        self.job.start([sys.executable, *self.run, *self.project.restyle_args()])
 
-    def _watch(self, job):
-        out = job.communicate()[0].strip().splitlines()
-        self.job_state = {"state": "failed" if job.returncode else "done", "detail": out[-1] if out else ""}
+    def rest(self, heir):
+        """The user goes to another project. Its Blender takes over the running one: only one is ever open."""
+        with self.reloading, self._first():
+            self.closed.set()
+            old, new = self.project, heir.project
+            if getattr(old, "blender", None) and getattr(new, "blender", None):
+                old.blender, new.blender = new.blender, old.blender
+            self._leave()
 
     def close(self):
         self.closed.set()
+        self.job.stop()
+        self._leave()
+
+    def _leave(self):
         notes.settle(self.project.out, True)
         notes.gone(self.project.out)
-        if self.job and self.job.poll() is None:
-            self.job.terminate()
         self._end_trial()
         self.project.close()
+
+
+class Desk:
+    """What the server has open: one project, or a folder of projects with at most one of them open."""
+
+    def __init__(self, open_project, path, run):
+        self.open_project, self.run, self.site = open_project, run, Site()
+        self.last, self.closed = time.monotonic(), threading.Event()
+        self.folder, self.turning = shelf.root(path), threading.RLock()
+        self.jobs, self.talks, self.at, self.handed = {}, {}, None, 0      # at: the project the agent was at last
+        if self.folder is None:
+            path = Path(path)
+            self.now = "", Studio(open_project, path / "studio.json" if path.is_dir() else path, run, self.site)
+        else:
+            self.now = "", None
+            notes.beat(shelf.signs(self.folder))
+            threading.Thread(target=self.beat, daemon=True).start()
+
+    @property
+    def studio(self):
+        return self.now[1]
+
+    def beat(self):
+        while not self.closed.wait(notes.BEAT):
+            try:
+                notes.beat(shelf.signs(self.folder))
+            except OSError:
+                pass
+
+    def busy(self):
+        return any(j.running() for j in [*self.jobs.values(), *([self.studio.job] if self.studio else [])])
+
+    def projects(self):
+        if self.folder is None:
+            raise shelf.ShelfError("no-project")
+        return {"folder": self.folder.name, "open": self.now[0], "projects": shelf.listing(self.folder, [n for n, j in list(self.jobs.items()) if j.running()]), **self.site.facts()}
+
+    def open(self, name):
+        """Make this project the open one. When it cannot be opened, the one before stays."""
+        with self.turning:
+            if self.folder is None:
+                raise shelf.ShelfError("no-project")
+            if self.studio is None or name != self.now[0]:
+                path = shelf.path(self.folder, name)
+                try:
+                    new = Studio(self.open_project, path, self.run, self.site, self.jobs.setdefault(name, Job()), self.talk(name), shelf.signs(self.folder))
+                except Exception as e:
+                    raise e if getattr(e, "code", None) else shelf.ShelfError("not-opened", str(e))
+                if self.studio:
+                    self.studio.rest(new)
+                self.now = name, new
+            return {"open": name}
+
+    def of(self, name):
+        """The studio a page may talk to: a page of another project than the open one must not reach it."""
+        at, studio = self.now
+        if self.folder is not None and (studio is None or name != at):
+            raise shelf.ShelfError("other-project" if studio else "not-open", studio.project.state()["title"] if studio else "")
+        return studio
+
+    def _out(self, name):
+        return manifest.load(shelf.path(self.folder, name))["out"]
+
+    def talk(self, name):
+        """What the agent said and did in a project, also while another one is open."""
+        with self.turning:
+            if name not in self.talks:
+                out = self._out(name)
+                self.talks[name] = mirror.Mirror(lambda n: notes.folder(out, n))
+                self.talks[name].load([s["id"] for s in notes.listing(out)])
+            return self.talks[name]
+
+    def _work(self, name):
+        out = self._out(name)
+        return [s["id"] for s in notes.listing(out) if s["status"] in ("read", "working")], review.current(out)["busy"]
+
+    def _about(self, d):
+        """Which project a step of the agent belongs to: the one it names, else the one it was at last."""
+        there = shelf.names(self.folder)
+        if d.get("project") in there:
+            self.at = d["project"]
+        else:
+            handed = notes.taken(shelf.signs(self.folder))
+            if handed.get("at", 0) > self.handed:        # studio-wait gave it something since
+                self.handed, self.at = handed["at"], handed.get("project")
+        if d.get("kind") == "done":
+            for name, talk in list(self.talks.items()):
+                if talk.began(d.get("id")):
+                    return name
+        for name in dict.fromkeys([self.at, self.now[0], *there]):
+            if name in there:
+                try:
+                    if any(self._work(name)):
+                        return name
+                except manifest.ManifestError:
+                    pass
+        return None
+
+    def live(self, d):
+        """A step of the agent, from the hook in Claude Code."""
+        if self.folder is None:
+            return self.studio.live(d)
+        notes.sign(shelf.signs(self.folder))
+        name = self._about(d)
+        if name:
+            self.talk(name).take(d, *self._work(name))
+
+    def close(self):
+        self.closed.set()
+        for job in self.jobs.values():
+            job.stop()
+        if self.studio:
+            self.studio.close()
+        if self.folder is not None:
+            notes.gone(shelf.signs(self.folder))
 
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     timeout = 60
-    studio = token = None
+    desk = token = None
 
     def log_message(self, *a):
         pass
@@ -313,7 +481,7 @@ class Handler(BaseHTTPRequestHandler):
         elif not hmac.compare_digest(self.headers.get("X-Studio-Token", "").encode(), self.token.encode()):
             self._refuse(403, "token")
         else:
-            self.studio.last = time.monotonic()
+            self.desk.last = time.monotonic()
             return True
         return False
 
@@ -332,20 +500,30 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(200, got)
 
     def do_GET(self):
-        path = urlsplit(self.path).path
-        if path in STATIC:
+        path, desk = urlsplit(self.path).path, self.desk
+        page = STATIC.get(path)
+        if path == "/":
+            page = PAGE if desk.folder is None else HOME
+        elif desk.folder is not None and re.fullmatch(r"/p/[^/]+/?", path):
+            page = PAGE
+        if page:
             if not self._local():
                 return self._refuse(403, "not-local")
-            name, kind = STATIC[path]
-            return self._send(200, self.studio.pages[name].replace(b"{{token}}", self.token.encode()).replace(b"{{version}}", self.studio.version.encode()), kind)
+            name, kind = page
+            return self._send(200, desk.site.pages[name].replace(b"{{token}}", self.token.encode()).replace(b"{{version}}", desk.site.version.encode()), kind)
         if path == "/favicon.ico":
             return self._send(204)
         if path == "/api/state":
-            return self._allowed() and self._answer(self.studio.state)
+            return self._allowed() and self._answer(lambda: self._studio().state())
+        if path == "/api/projects":
+            return self._allowed() and self._answer(desk.projects)
         if path == "/api/live":
             after = urlsplit(self.path).query.removeprefix("after=")
-            return self._allowed() and self._answer(lambda: self.studio.mirror.after(int(after) if after.isdigit() else 0))
+            return self._allowed() and self._answer(lambda: self._studio().mirror.after(int(after) if after.isdigit() else 0))
         self._send(404, {"error": "not-found"})
+
+    def _studio(self):
+        return self.desk.of(unquote(self.headers.get("X-Studio-Project", "")))
 
     def _live(self):
         """No token: the hook does not know it. A web site cannot send this header without asking first, and is refused then."""
@@ -355,8 +533,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             d = json.loads(self.rfile.read(int(size)))
             if isinstance(d, dict):
-                self.studio.live(d)
-        except (ValueError, OSError):
+                self.desk.live(d)
+        except (ValueError, OSError, manifest.ManifestError, shelf.ShelfError):
             pass
         self._send(204)
 
@@ -373,7 +551,15 @@ class Handler(BaseHTTPRequestHandler):
             assert isinstance(d, dict)
         except (ValueError, AssertionError):
             return self._send(400, {"error": "bad-request", "detail": "json"})
-        s, path = self.studio, urlsplit(self.path).path
+        path = urlsplit(self.path).path
+        if path == "/api/open":
+            return self._answer(lambda: self.desk.open(d.get("project")))
+        if path == "/api/cover":
+            return self._answer(lambda: shelf.cover(self.desk.folder, d.get("project")) if self.desk.folder else None)
+        try:
+            s = self._studio()
+        except shelf.ShelfError as e:
+            return self._send(400, {"error": e.code, "detail": e.detail})
         if path == "/api/preview":
             return self._answer(lambda: s.newest("preview", lambda p: p.preview(d.get("values", {}), d.get("frame"), bool(d.get("fine")))))
         if path == "/api/space":
@@ -401,31 +587,35 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/verdict":
             return self._answer(lambda: s.verdict(d.get("ids"), d.get("verdict")))
         if path == "/api/restyle":
-            return self._answer(lambda: s.restyle() or {"job": s.job_state})
+            return self._answer(lambda: s.restyle() or {"job": s.job.state})
         self._send(404, {"error": "not-found"})
 
 
 def make(open_project, path, host, port, run, token=None):
-    studio = Studio(open_project, path, run)
-    handler = type("BoundHandler", (Handler,), {"studio": studio, "token": token or secrets.token_urlsafe(24)})
+    """-> (server, the open project or None, token). `server.desk` is all of it."""
+    desk = Desk(open_project, path, run)
+    handler = type("BoundHandler", (Handler,), {"desk": desk, "token": token or secrets.token_urlsafe(24)})
     ThreadingHTTPServer.daemon_threads = True
-    return ThreadingHTTPServer((host, port), handler), studio, handler.token
+    httpd = ThreadingHTTPServer((host, port), handler)
+    httpd.desk = desk
+    return httpd, desk.studio, handler.token
 
 
 def serve(open_project, path, host, port, open_browser, run):
     try:
-        httpd, studio, _ = make(open_project, path, host, port, run)
+        httpd = make(open_project, path, host, port, run)[0]
     except OSError as e:
         raise SystemExit(f"cannot listen on {host}:{port} ({e.strerror}). Another studio may be open: close it, or use --port.")
     except Exception as e:
         raise SystemExit(f"studio: {e}")
+    desk = httpd.desk
     url = f"http://127.0.0.1:{httpd.server_port}/"
     print(f"studio: {url}", flush=True)
     mirror.announce(httpd.server_port)
     signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=httpd.shutdown).start())
 
     def idle():
-        while time.monotonic() - studio.last < IDLE or studio.job_state["state"] == "running":
+        while time.monotonic() - desk.last < IDLE or desk.busy():
             time.sleep(15)
         print("studio: closed after 30 minutes without a page", flush=True)
         httpd.shutdown()
@@ -438,5 +628,5 @@ def serve(open_project, path, host, port, open_browser, run):
         pass
     finally:
         mirror.announce(None)
-        studio.close()
+        desk.close()
         httpd.server_close()

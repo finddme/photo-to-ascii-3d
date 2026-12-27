@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 from blender import campath
-from studio import manifest, session
+from studio import manifest, notes, session
 
 CAMERA = "@camera"
 PATIENCE = 20 * 60                                      # seconds after a save in which the agent may still be looking at it
@@ -88,7 +88,7 @@ def send(path, source):
         got["suggest"].append({"label": _text(x.get("label"), f"suggest.{i}.label", 80), "why": _text(x.get("why"), f"suggest.{i}.why", 400),
                                "from": a, "to": b, "values": _values(x.get("values"), knobs, seconds, f"suggest.{i}")})
     session.write_atomic(_file(m["out"]), json.dumps({**got, "event": session.count(m["out"]), "at": time.time()}, ensure_ascii=False, indent=2) + "\n")
-    print("the studio shows it now. Wait for the user with: run.py studio-wait " + Path(path).name)
+    print("the studio shows it now. Wait for the user with: run.py studio-wait " + notes.whole(path))
     return 0
 
 

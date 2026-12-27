@@ -5,13 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="studio-version" content="{{version}}"><meta name="studio-token" content="{{token}}">
 <title>Studio</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <div id="light" aria-hidden="true"><canvas id="glow" width="24" height="15"></canvas></div>
 <header id="bar">
   <div id="name" class="unseen"><h1 id="title"></h1><span id="file"></span></div>
   <div id="middle">
+    <div id="projbox"><button id="proj" type="button" aria-expanded="false" aria-controls="projmenu" hidden><span id="projname"></span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.500 8l4.500 4.500L14.500 8"/></svg></button><nav id="projmenu" hidden></nav></div>
     <div id="cams" class="choice" role="radiogroup"></div>
     <div id="modes" class="choice" role="radiogroup"></div>
     <span id="viewtag" hidden></span><div id="views" class="choice" role="radiogroup"></div>
@@ -25,6 +26,8 @@
     <div id="keys" hidden><h2 id="keyshead"></h2><dl id="keylist"></dl><p id="facts"></p><div id="langrow"><span id="langhead"></span><div id="lang" class="choice" role="radiogroup" aria-labelledby="langhead"></div></div></div>
   </div>
 </header>
+
+<div id="away" hidden><h2 id="awayhead"></h2><p id="awaywhy"></p><div class="acts"><button id="awayhere" type="button" class="go"></button><a id="awayall" href="/"></a></div></div>
 
 <nav id="tree" hidden>
   <div id="treetop"><h2 id="treehead"></h2><button id="unhide" type="button" class="link" hidden></button></div>
@@ -147,14 +150,16 @@
   <div id="gone" hidden><span id="gonetext"></span><button id="goneback" type="button" class="link"></button></div>
 </aside>
 
-<script src="space.js"></script>
-<script src="app.js"></script>
-<script src="way.js"></script>
-<script src="look.js"></script>
-<script src="memo.js"></script>
-<script src="chat.js"></script>
-<script src="review.js"></script>
-<script src="film.js"></script>
-<script src="split.js"></script>
+<script src="/base.js"></script>
+<script src="/shelf.js"></script>
+<script src="/space.js"></script>
+<script src="/app.js"></script>
+<script src="/way.js"></script>
+<script src="/look.js"></script>
+<script src="/memo.js"></script>
+<script src="/chat.js"></script>
+<script src="/review.js"></script>
+<script src="/film.js"></script>
+<script src="/split.js"></script>
 </body>
 </html>

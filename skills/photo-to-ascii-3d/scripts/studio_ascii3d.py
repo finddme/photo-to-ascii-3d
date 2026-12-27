@@ -917,7 +917,7 @@ def main():
         return
     from studio.server import serve
     ap = argparse.ArgumentParser(prog="run.py studio")
-    ap.add_argument("manifest")
+    ap.add_argument("manifest", metavar="FOLDER", help="a project (or its studio.json), or a folder with several projects")
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--no-open", action="store_true")

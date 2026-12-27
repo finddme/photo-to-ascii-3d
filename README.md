@@ -181,8 +181,8 @@ docker run --rm -u "$(id -u):$(id -g)" -v <repo>:/skill -v "$PWD":/work -w /work
 | `convert --passes DIR --out DIR` | passes → character frames (rerun after changing `meta.json`) |
 | `video FRAMES --out FILE.mp4 --fps N` | frames → mp4 |
 | `sheet FRAMES --out FILE` | contact sheet of frames (`--passes DIR` for Blender's color) |
-| `studio studio.json [--port 8765]` | the studio page (below), on this machine only |
-| `studio-wait studio.json` | for Claude: ends when you saved values or sent a request, and prints it |
+| `studio FOLDER [--port 8765]` | the studio page (below), on this machine only. FOLDER is one project, or a folder with several: then it opens on their list |
+| `studio-wait FOLDER` | for Claude: ends when you saved values or sent a request, and prints it |
 | `studio-step studio.json ID "TEXT"` | for Claude: says on the page what it is doing |
 | `studio-look studio.json ID` | for Claude: a picture of its draft, from where the request was made; also shown on the page |
 | `studio-review studio.json FILE` | for Claude: shows what it found after a save, with suggestions you can try |
@@ -195,6 +195,10 @@ docker run --rm -u "$(id -u):$(id -g)" -v <repo>:/skill -v "$PWD":/work -w /work
 Ask Claude to "open the studio" once there are test frames. It looks at them,
 picks three to six values that would help most, and opens a page on your
 machine (`http://127.0.0.1:8765`):
+
+With several projects side by side in one folder, ask for that folder: the studio then opens on a
+page with all of them, says which ones wait for your answer, and lets you go from one to
+another at the name on the top left. One is open at a time; a video being made goes on.
 
 The picture is either the *Video* or *Explore*: go round the scene from any
 side and at any moment, as solid shapes drawn by the browser, or as characters,

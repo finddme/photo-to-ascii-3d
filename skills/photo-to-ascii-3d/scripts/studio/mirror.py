@@ -34,6 +34,14 @@ def announce(port):
 
 # ---------------------------------------------------------------- the hook
 
+ABOUT = r"(?:([^\\/\"'=]+)[\\/][^\\/]+[\\/]studio[\\/])?notes[\\/](\d{4,})[\\/]"      # PROJECT/out/studio/notes/0001/
+
+
+def _which(about):
+    """The request, and the name of the folder its project is in."""
+    return {"note": int(about[2]), **({"project": about[1][:200]} if about[1] else {})}
+
+
 def cut(d):
     """A step of Claude Code -> what the page may show of it, or None."""
     event, tool, given = d.get("hook_event_name"), d.get("tool_name") or "", d.get("tool_input") or {}
@@ -51,24 +59,27 @@ def cut(d):
     path = str(given.get("file_path") or given.get("path") or "") if isinstance(given, dict) else ""
     if path:
         got["file"] = re.split(r"[\\/]", path.rstrip("/\\"))[-1][:80]
-        about = re.search(r"[\\/]notes[\\/](\d{4,})[\\/](draft[\\/])?", path)
+        about = re.search(ABOUT + r"(draft[\\/])?", path)
         if about:
-            got["note"] = int(about[1])
-        if about and about[2] and tool in ("Edit", "Write"):         # only in the copy made for a request
+            got |= _which(about)
+        if about and about[3] and tool in ("Edit", "Write"):         # only in the copy made for a request
             got["old"], got["new"] = str(given.get("old_string") or "")[:1500], str(given.get("new_string") or "")[:1500]
     if tool == "Bash":
-        own = re.search(r"\bstudio-(wait|step|look|reply|review)\b(?:\s+\S+\s+(\d+))?", str(given.get("command") or ""))
-        if own and own[1] in ("wait", "step", "reply"):              # the page shows these itself
-            return None
+        own = re.search(r"""\bstudio-(wait|step|look|reply|review)\b(?:\s+("[^"]+"|'[^']+'|\S+)(?:\s+(\d+))?)?""", str(given.get("command") or ""))
+        place = re.search(r"([^\\/\"']+)[\\/]studio\.json", own[2] or "") if own else None
+        if own and own[1] in ("wait", "step", "reply"):              # the page shows these itself. Which project it is at, the studio wants to know
+            return {"kind": "at", "project": place[1]} if place and own[1] != "wait" else None
         got["say"] = str(given.get("description") or "")[:200]
         if own:
             got["tool"] = "studio-" + own[1]
-            if own[2]:
-                got["note"] = int(own[2])
+            if own[3]:
+                got["note"] = int(own[3])
+            if place:
+                got["project"] = place[1]
         else:
-            about = re.search(r"notes/(\d{4,})/", str(given.get("command") or ""))
+            about = re.search(ABOUT, str(given.get("command") or ""))
             if about:
-                got["note"] = int(about[1])
+                got |= _which(about)
     elif isinstance(given, dict) and given.get("description"):
         got["say"] = str(given["description"])[:200]
     if d.get("agent_id"):
@@ -144,6 +155,10 @@ class Mirror:
                     with p.open("a", encoding="utf-8") as f:
                         f.write(json.dumps({k: v for k, v in step.items() if k != "seq"}, ensure_ascii=False) + "\n")
         return True
+
+    def began(self, step):
+        """Whether a step with this id is among those kept."""
+        return bool(step) and any(s["id"] == step for s in reversed(self.log[-400:]))
 
     def after(self, seq):
         with self.lock:

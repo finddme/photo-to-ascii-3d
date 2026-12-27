@@ -44,8 +44,9 @@ one from a photo with that skill.
    and follow it. The commands are in
    `../photo-to-ascii-3d/scripts/run.py` (relative to this file); setup and
    `--venv` are described in that skill's `SKILL.md`.
-2. `studio.json` exists: open the studio with it. It does not: look at the test
-   frames and the photo, pick the values, write it, then open.
+2. `studio.json` exists: open the studio with its folder. It does not: look at the test
+   frames and the photo, pick the values, write it, then open. The user has several
+   projects in one folder, or asks for the list: open that folder, and wait on it too.
 3. Keep `studio-wait` running in the background from then on: the user talks to
    you in the studio's chat, not here. Handle what it prints, start it again, and
    repeat until the studio is closed. Do not ask them to come back to this window.

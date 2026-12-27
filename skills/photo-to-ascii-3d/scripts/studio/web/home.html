@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="studio-version" content="{{version}}"><meta name="studio-token" content="{{token}}">
+<title>Projects – Studio</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body class="home">
+<div id="light" aria-hidden="true"><canvas id="glow" width="24" height="15"></canvas></div>
+<header id="bar">
+  <div id="shelfname"><h1 id="shelfhead"></h1><span id="shelffolder"></span></div>
+  <div id="history">
+    <button id="help" type="button" class="icon" aria-expanded="false" aria-controls="keys">?</button>
+    <div id="keys" hidden><h2 id="keyshead"></h2><p id="shelfhelp"></p><div id="langrow"><span id="langhead"></span><div id="lang" class="choice" role="radiogroup" aria-labelledby="langhead"></div></div></div>
+  </div>
+</header>
+<main>
+  <p id="notice" role="alert" hidden></p>
+  <div id="wall">
+    <section id="new"><h2 id="newhead"></h2><p id="newtext"></p></section>
+  </div>
+</main>
+<script src="/base.js"></script>
+<script src="/shelf.js"></script>
+<script src="/home.js"></script>
+</body>
+</html>

@@ -43,7 +43,7 @@ const KO = {
   redrawing: "다시 그리는 중", photoTip: "원본 사진과 나란히 보기 (2)", photoTag: "원본 사진", way: "카메라 경로", wayLead: "포인트를 끌어 경로를 바꾸세요. 높이는 포인트를 선택하면 나오는 파란 화살표로 조절해요.", wayHint: "경로의 포인트를 선택하세요. 왼쪽 아래에 그 순간의 카메라 뷰가 보여요.", wayPoint: (n, t) => `포인트 ${n}, ${t}`,
   wayZoom: "줌", wayAdd: "포인트 추가", wayDrop: "삭제", wayCalm: "초기화", ways: "경로 기록", wayFirst: "처음 경로", wayNow: "편집 중", waySaved: t => `${t} 저장`, wayOther: "현재 저장된 경로", wayInUse: "사용 중", wayUse: "이 경로 사용", wayGuest: n => `‘${n}’ 미리보기예요. 아직 바뀌지 않았어요.`, wayAim: "시선", wayPeek: "카메라 뷰", wayBig: "카메라 뷰를 ASCII로 크게 보기", wayMoved: n => n ? `포인트 ${n}개 변경` : "처음 경로로", wayNone: "카메라 경로를 다 읽지 못해서 여기서는 편집할 수 없어요.",
   wayPlay: "미리보기", wayBack: "편집으로 돌아가기",
-  foundAsks: ["리뷰 요청", "리뷰 대기 중…", "리뷰 중…"], chatHead: n => `요청 ${n}개`, picking: "선택", pickEnd: "완료", fold: "접기", request: n => `요청 ${n}`, keysHead: "단축키", language: "언어", dismiss: "설명 닫기", foundWaits: "리뷰를 요청했어요.", foundQueue: "하던 일이 끝나면 리뷰를 시작해요.", foundDirty: "저장하지 않은 변경은 리뷰에 포함되지 않아요.",
+  foundAsks: ["리뷰 요청", "리뷰 대기 중…", "리뷰 중…"], chatHead: n => `요청 ${n}개`, picking: "선택", pickEnd: "완료", fold: "접기", request: n => `요청 ${n}`, keysHead: "단축키", dismiss: "설명 닫기", foundWaits: "리뷰를 요청했어요.", foundQueue: "하던 일이 끝나면 리뷰를 시작해요.", foundDirty: "저장하지 않은 변경은 리뷰에 포함되지 않아요.",
   foundLead: "저장한 영상 전체를 AI가 보고 개선안을 제안해요. 시간을 누르면 그 구간을 재생해요.", foundOld: "장면이 바뀌기 전의 리뷰예요.", foundBusy: "저장한 장면을 리뷰하고 있어요.", foundHead: "제안", foundNew: "AI 리뷰가 도착했어요.",
   tipTry: "미리 적용", tipPlay: "재생", tipBack: "취소", tipOn: "미리 적용한 상태예요. 마음에 들면 저장하세요.", tipSaved: "저장됨", tipLocked: "지금 장면에서는 바꿀 수 없는 값이에요.", span: (a, b) => a === b ? `${a}초` : `${a}~${b}초`,
   axis: { X: "오른쪽에서 보기", "-X": "왼쪽에서 보기", Y: "뒤에서 보기", "-Y": "앞에서 보기", Z: "위에서 보기", "-Z": "아래에서 보기" }, gridShort: (c, r) => `가로 ${c}자, 세로 ${r}자.`, trail: "미리보기에는 잔상 효과가 빠져 있어요.",
@@ -100,7 +100,7 @@ const EN = {
   redrawing: "redrawing", photoTip: "Compare with the original photo (2)", photoTag: "Original photo", way: "Camera path", wayLead: "Drag a point to change the path. Select one and use its blue arrow for the height.", wayHint: "Select a point on the path. The camera view of that moment is at the bottom left.", wayPoint: (n, t) => `Point ${n}, ${t}`,
   wayZoom: "Zoom", wayAdd: "Add point", wayDrop: "Delete", wayCalm: "Reset", ways: "Path history", wayFirst: "Original path", wayNow: "Editing", waySaved: t => `Saved ${t}`, wayOther: "Path saved now", wayInUse: "in use", wayUse: "Use this path", wayGuest: n => `Showing “${n}”. Nothing is changed yet.`, wayAim: "Looks here", wayPeek: "Camera view", wayBig: "Enlarge the video picture in ASCII", wayMoved: n => n ? `${n} ${n === 1 ? "point" : "points"} changed` : "back to the original path", wayNone: "The camera path could not be read in time, so it cannot be changed here.",
   wayPlay: "Preview", wayBack: "Back to editing",
-  foundAsks: ["Request review", "Waiting for the review…", "Reviewing…"], chatHead: n => `${n} ${n === 1 ? "request" : "requests"}`, picking: "Select", pickEnd: "Done", fold: "Collapse", request: n => `Request ${n}`, keysHead: "Shortcuts", language: "Language", dismiss: "Close this note", foundWaits: "Review requested.", foundQueue: "The review starts when the current work is done.", foundDirty: "Unsaved changes will not be in the review.",
+  foundAsks: ["Request review", "Waiting for the review…", "Reviewing…"], chatHead: n => `${n} ${n === 1 ? "request" : "requests"}`, picking: "Select", pickEnd: "Done", fold: "Collapse", request: n => `Request ${n}`, keysHead: "Shortcuts", dismiss: "Close this note", foundWaits: "Review requested.", foundQueue: "The review starts when the current work is done.", foundDirty: "Unsaved changes will not be in the review.",
   foundLead: "AI reviews the whole saved video and suggests improvements. Click a time to play that part.", foundOld: "This review is about the scene before it changed.", foundBusy: "The AI is reviewing the scene you saved.", foundHead: "Suggestions", foundNew: "The AI review is ready.",
   tipTry: "Preview", tipPlay: "Play", tipBack: "Cancel", tipOn: "Previewing. Save it if you like it.", tipSaved: "Saved", tipLocked: "This value cannot be changed in the scene as it is.", span: (a, b) => a === b ? `${a} s` : `${a}–${b} s`,
   axis: { X: "From the right", "-X": "From the left", Y: "From behind", "-Y": "From the front", Z: "From above", "-Z": "From below" }, gridShort: (c, r) => `${c} by ${r} characters.`, trail: "The preview leaves out the motion trail.",
@@ -113,14 +113,10 @@ const EN = {
   keys: [["Wheel", "zoom"], ["Drag", "move"], ["1–4", "compare"], [", .", "previous / next moment"], ["Space", "play"], ["Ctrl Z", "undo"], ["0", "switch Video / Explore"], ["Z", "switch ASCII / 3D"], ["B", "select area"], ["Ctrl S", "save"]],
   lookKeys: [["Drag", "orbit"], ["Right drag", "move"], ["Wheel", "zoom"], ["Alt drag", "turn"], ["W A S D", "walk"], ["1–6", "sides"], ["F", "zoom to selection"], ["0", "switch Video / Explore"], ["Z", "switch ASCII / 3D"], ["B", "select area"], ["Ctrl S", "save"]],
 };
-const ko = localStorage.getItem("studio-lang") === "ko", T = ko ? KO : EN;      // the studio's own words. What the agent writes is in the language the user writes in
-document.documentElement.lang = ko ? "ko" : "en";
-const $ = id => document.getElementById(id);
+const T = ko ? KO : EN;      // the studio's own words. What the agent writes is in the language the user writes in
 const letter = e => /^[ -~]+$/.test(e.key) && e.key !== "Process" || !/^Key[A-Z]$/.test(e.code) ? e.key.toLowerCase() : e.code[3].toLowerCase();   // the same keys while typing Korean
-const make = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
 const BACK = $("undo").innerHTML, RAMP = ".,:;-~=+i*tcoezXdq0#%&8W@", FILM = 12;
 
-let token = document.querySelector('meta[name="studio-token"]').content;
 const version = document.querySelector('meta[name="studio-version"]').content;
 let state = null, values = {}, frame = null, saving = false, view = "now";
 let shown = 0, asked = 0, busy = false, again = false, jobSeen = "idle", notes = {};
@@ -130,27 +126,6 @@ let url = {}, filmRun = 0;                                     // object urls by
 
 /* ---- talking to the server ---- */
 
-const KEEP = ["/api/save", "/api/note", "/api/more", "/api/verdict", "/api/restyle", "/api/film"];      // these change something: they go through even when the page is reloaded right after
-async function api(path, body, retry = true) {
-  const keep = KEEP.includes(path);
-  return ask(path, body, retry, keep);
-}
-async function ask(path, body, retry, keep) {
-  const text = body && JSON.stringify(body), r = await fetch(path, { method: body ? "POST" : "GET", headers: { "X-Studio-Token": token }, body: text, keepalive: keep && text.length < 20000 });
-  if (r.status === 204) return null;
-  if (!r.ok) {
-    const e = await r.json().catch(() => ({}));
-    if (e.error === "token" && retry) {                         // the studio was restarted: its page has the new token
-      const page = await (await fetch("/")).text();
-      token = new DOMParser().parseFromString(page, "text/html").querySelector('meta[name="studio-token"]')?.content || "";
-      return api(path, body, false);
-    }
-    throw Object.assign(new Error(e.error || "other"), { code: e.error || "other", detail: e.detail || "" });
-  }
-  if (r.headers.get("Content-Type").startsWith("application/json")) return r.json();
-  const blob = await r.blob(), info = r.headers.get("X-Studio-Info");
-  return Object.assign(blob, { info: info ? JSON.parse(info) : {} });
-}
 const say = e => !e.code ? T.offline : T[e.code] ? T[e.code] + (T[e.code].endsWith(": ") ? e.detail : "") : T.other + (e.detail || e.code);
 
 /* one line for whatever needs attention; each source clears only its own message */
@@ -486,7 +461,7 @@ function load(next) {
   }
   settle();
   memo.title();
-  $("title").textContent = state.title; $("file").textContent = state.file;
+  $("title").textContent = $("projname").textContent = state.title; $("file").textContent = state.file;
   facts();
   rows();
   Object.assign($("scrub"), { min: 1, max: state.frames });
@@ -510,7 +485,6 @@ function load(next) {
 
 function facts() { $("facts").textContent = T.gridShort(...state.grid) + " " + (state.stale || look.on || state.folder === "passes" && state.full ? "" : T.trail); }
 function keys() { $("keylist").replaceChildren(...(look.on ? T.lookKeys : T.keys).flatMap(([k, what]) => { const d = make("dt"); d.append(make("kbd", "", k)); return [d, make("dd", "", what)]; })); }
-function help(on = $("keys").hidden) { $("keys").hidden = !on; $("help").setAttribute("aria-expanded", on); }
 
 function job(j) {
   if (j.state === "running") $("after").textContent = T.running;
@@ -520,8 +494,15 @@ function job(j) {
 }
 
 const kept = s => JSON.stringify([s.camera, s.knobs.map(k => [k.id, k.value])]);
+let opened = !project;                                          // in a folder of projects this one has to be made the open one first
+async function openIt() {
+  if (!state) work("open", SAY.opening);
+  try { await api("/api/open", { project }); opened = true; shelf.away(null); } catch (e) { if (!e.code || e.code === "token") throw e; shelf.away(e); }
+  work("open", "");
+}
 async function poll() {
   try {
+    if (!opened) { await openIt(); if (!opened) return setTimeout(poll, 3000); }
     const saves = look.saves, s = await api("/api/state");
     note("net", "");
     note("manifest", s.error ? T.manifest + s.error : "");
@@ -530,7 +511,11 @@ async function poll() {
       if (!state || s.revision !== state.revision || kept(s) !== kept(state)) load(s);      // also when another window, or this one just before it was reloaded, saved
       job(s.job); if (s.job.state !== "running") $("restyle").hidden = !s.restyle; state.restyle = s.restyle; found.told(s.review); memo.told(s.notes, s.listening); video.told(s.film);
     }
-  } catch (e) { note("net", say(e)); }
+  } catch (e) {
+    if (e.code === "not-open") opened = false;                   // the studio was restarted
+    else if (e.code === "other-project") return shelf.away(e);      // until the user wants it back here
+    else note("net", say(e));
+  }
   setTimeout(poll, 1000);
 }
 
@@ -586,7 +571,7 @@ for (const id of ["cams", "views", "modes", "film", "sides"]) $(id).addEventList
   if (next) { e.preventDefault(); next.click(); next.focus(); }
 });
 addEventListener("keydown", e => {
-  if (!state) return;
+  if (!state || !$("away").hidden) return;
   const key = letter(e), typing = e.target.classList.contains("num") || e.target.tagName === "TEXTAREA";
   if (e.ctrlKey || e.metaKey) {
     if (key === "s") { e.preventDefault(); if (typing) e.target.blur(); save(); }
@@ -605,16 +590,11 @@ addEventListener("keydown", e => {
 });
 addEventListener("beforeunload", e => { if (dirty() && !saving || memo.busy === "send" || $("memotext").value.trim()) e.preventDefault(); });
 
-$("help").title = T.keysHead; $("help").setAttribute("aria-label", T.keysHead); $("keyshead").textContent = T.keysHead; $("help").addEventListener("click", () => help());
-$("langhead").textContent = T.language;
-for (const [v, name] of [["en", "English"], ["ko", "한국어"]]) {
-  const b = make("button", "", name); b.type = "button"; b.lang = v; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", v === document.documentElement.lang);
-  b.addEventListener("click", () => { if (v !== document.documentElement.lang) { localStorage.setItem("studio-lang", v); location.reload(); } }); $("lang").append(b);
-}
-addEventListener("pointerdown", e => { if (!e.target.closest("#keys, #help")) help(false); }, true);
+helpBox(T.keysHead);
 tip("lead", T.lead);
 for (const [id, t] of [["reset", T.undoAll], ["restyle", T.restyle], ["fit", T.fit]]) $(id).textContent = t;
 for (const [id, t] of [["undo", T.undo], ["redo", T.redo], ["in", T.zoomIn], ["out", T.zoomOut]]) { $(id).title = t; $(id).setAttribute("aria-label", t); }
 $("photo").title = T.photoTip; $("phototag").textContent = T.photoTag; $("photo").addEventListener("click", () => compare("photo"));
 $("real").title = T.real; $("scrub").setAttribute("aria-label", T.time); $("film").setAttribute("aria-label", T.time); $("views").setAttribute("aria-label", T.view);
+$("awayhere").addEventListener("click", () => { opened = false; poll(); });
 addEventListener("DOMContentLoaded", () => { keys(); poll(); });

@@ -11,9 +11,10 @@
     run.py render SCENE.py --out DIR                  all frames -> ASCII -> DIR/<scene>.mp4
     run.py restyle SCENE.py --out DIR [--force]       DIR/<scene>.mp4 again from the passes of the last render, with
                                                       the converter values now in the scene (no Blender)
-    run.py studio studio.json [--port 8765] [--host 127.0.0.1] [--no-open]
-                                                      turn the values listed in studio.json in the browser, on rendered frames
-    run.py studio-wait studio.json [--limit SECONDS]  ends when the user saved values or sent a request, and prints it
+    run.py studio FOLDER [--port 8765] [--host 127.0.0.1] [--no-open]
+                                                      the studio in the browser: FOLDER (or its studio.json) is one project,
+                                                      or a folder with several projects in it: then it opens on their list
+    run.py studio-wait FOLDER [--limit SECONDS]       ends when the user saved values or sent a request, and prints it
     run.py studio-step studio.json ID "TEXT"          one line on the page: what you are doing about request ID
     run.py studio-look studio.json ID ["TEXT"] [--frames 60,180]
                                                       your draft for request ID from where it was made; the page shows it as a step
@@ -250,7 +251,7 @@ def main():
         if cmd == "studio-wait":
             limit = opt(rest, "--limit", "")
             if len(rest) != 1:
-                fail("usage: run.py studio-wait studio.json [--limit SECONDS]")
+                fail("usage: run.py studio-wait FOLDER [--limit SECONDS]")
             raise SystemExit(notes.wait(rest[0], float(limit) if limit else None))
         if len(rest) != 3 or not rest[1].isdigit():
             fail(f'usage: run.py {cmd} studio.json ID "' + ("what you are doing" if cmd == "studio-step" else "what you changed") + '"')
