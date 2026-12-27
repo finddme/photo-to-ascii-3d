@@ -65,8 +65,10 @@ def cut(d):
         if about and about[3] and tool in ("Edit", "Write"):         # only in the copy made for a request
             got["old"], got["new"] = str(given.get("old_string") or "")[:1500], str(given.get("new_string") or "")[:1500]
     if tool == "Bash":
-        own = re.search(r"""\bstudio-(wait|step|look|reply|review)\b(?:\s+("[^"]+"|'[^']+'|\S+)(?:\s+(\d+))?)?""", str(given.get("command") or ""))
+        own = re.search(r"""\bstudio-(wait|step|look|reply|review|ask|stage)\b(?:\s+("[^"]+"|'[^']+'|\S+)(?:\s+(\d+))?)?""", str(given.get("command") or ""))
         place = re.search(r"([^\\/\"']+)[\\/]studio\.json", own[2] or "") if own else None
+        if own and own[1] in ("ask", "stage"):
+            return {"kind": "at", "project": re.split(r"[\\/]", (own[2] or "").strip("\"'").rstrip("/\\"))[-1][:200]}
         if own and own[1] in ("wait", "step", "reply"):              # the page shows these itself. Which project it is at, the studio wants to know
             return {"kind": "at", "project": place[1]} if place and own[1] != "wait" else None
         got["say"] = str(given.get("description") or "")[:200]
@@ -116,7 +118,7 @@ class Mirror:
         """After a restart: what was kept."""
         for n in ids:
             try:
-                lines = (self.folder(n) / "live.jsonl").read_text(encoding="utf-8").splitlines()[-KEPT:]
+                lines = (self.folder(n) / "live.jsonl").read_text(encoding="utf-8").splitlines()[-(KEPT if n else 1500):]
             except OSError:
                 continue
             for line in lines:
@@ -129,9 +131,10 @@ class Mirror:
             self.seq += 1
             s["seq"] = self.seq
 
-    def take(self, d, working, looking):
-        """working: the requests the agent is at, oldest first. looking: it examines a saved scene (kept as request 0)."""
-        if d.get("kind") not in KINDS or not (working or looking):
+    def take(self, d, working, looking, whole=False):
+        """working: the requests the agent is at, oldest first. looking: it examines a saved scene (kept as request 0).
+        whole: it makes the first version (request 0 too, and that is written down)."""
+        if d.get("kind") not in KINDS or not (working or looking or whole):
             return False
         text = lambda k, n: d[k][:n] if isinstance(d.get(k), str) else None
         step = {"kind": d["kind"], "id": text("id", 80), "tool": text("tool", 80), "file": text("file", 80), "say": text("say", 200), "text": text("text", 6000),
@@ -149,9 +152,10 @@ class Mirror:
             self.log.append(step)
             if len(self.log) > 3000:
                 del self.log[:1000]
-            if n:
+            if n or whole:
                 p = self.folder(n) / "live.jsonl"
-                if not p.exists() or p.stat().st_size < 600_000:
+                p.parent.mkdir(parents=True, exist_ok=True)
+                if not p.exists() or p.stat().st_size < (600_000 if n else 3_000_000):
                     with p.open("a", encoding="utf-8") as f:
                         f.write(json.dumps({k: v for k, v in step.items() if k != "seq"}, ensure_ascii=False) + "\n")
         return True

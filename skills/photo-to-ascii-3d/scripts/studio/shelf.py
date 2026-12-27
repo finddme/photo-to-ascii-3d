@@ -8,7 +8,7 @@ import threading
 import time
 from pathlib import Path
 
-from studio import film, first, manifest, notes, session
+from studio import ask, film, first, manifest, notes, session
 
 PLACES = ("frames", "test/frames", "previz/frames")     # where run.py puts finished ASCII pictures
 CHANGES = ("save", "applied", "undone")
@@ -116,7 +116,9 @@ def entry(folder, name, making=False):
     if first.going(p.parent):
         photo, made = first.photo(p.parent), p.parent / "out"
         size, log = photo and _size(photo), made / "studio" / "session.json"
-        return {"name": name, "title": "", "status": {"kind": "started" if session.seen(made) else "sent"}, "at": _time(log),
+        now = ask.pending(p.parent)
+        status = {"kind": "asks", "about": now[1]["kind"]} if now else {"kind": "started" if session.seen(made) else "sent"}
+        return {"name": name, "title": ask.title(p.parent), "status": status, "at": max(_time(log), now[1]["time"] if now else 0),
                 "cover": f"{photo.name}@{_time(photo)}" if size else None, "size": size}
     try:
         m = manifest.load(p)
@@ -140,18 +142,23 @@ def listing(folder, making=()):
 
 def cover(folder, name):
     """-> (JPEG bytes, kind)"""
-    from PIL import Image, ImageOps
     p = path(folder, name)
     p = first.photo(p.parent) if first.going(p.parent) else _cover(manifest.load(p))
     if not p or not _size(p):
         raise ShelfError("no-picture")
-    key = (str(p), _time(p))
+    return jpeg(p)
+
+
+def jpeg(p, height=HEIGHT):
+    """A picture made small enough for the page -> (bytes, kind)"""
+    from PIL import Image, ImageOps
+    key = (str(p), _time(p), height)
     with _lock:
         if key not in _covers:
             with Image.open(p) as im:
                 im = ImageOps.exif_transpose(im).convert("RGB")
-                if im.height > HEIGHT:
-                    im = im.resize((max(1, round(im.width * HEIGHT / im.height)), HEIGHT), Image.LANCZOS)
+                if im.height > height:
+                    im = im.resize((max(1, round(im.width * height / im.height)), height), Image.LANCZOS)
                 buf = io.BytesIO()
                 im.save(buf, "JPEG", quality=86)
             while len(_covers) >= KEPT:

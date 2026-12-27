@@ -280,7 +280,9 @@ def sign(out):
 
 # ---------------------------------------------------------------- the agent's side: run.py studio-wait, -step, -look, -reply
 
-THEN = {"photo": "The user started a new project in the studio from this photo; `wish` is what should happen in the video (empty: suggest). Make the first version in `folder` with the photo-to-ascii-3d skill, from its step 1 on, everything inside that folder and the output in its `out`. Ask at the gates in Claude Code, as that skill says. When the test frames are approved, pick the values and write studio.json last (references/studio.md): the page turns into the studio then. Keep studio-wait running meanwhile.",
+THEN = {"photo": "The user started a new project in the studio from this photo; `wish` is what should happen in the video (empty: suggest). Make the first version in `folder` with the photo-to-ascii-3d skill, from its step 1 on, everything inside that folder and the output in its `out`. The hero question (only when the photo leaves it open) and gates A and B are asked on the page: run.py studio-ask {folder} FILE, then studio-wait for the answer (references/studio.md, \"A first version\"). Setup (gate S) and permissions stay in Claude Code.",
+        "answer": "",
+        "wish": "The user added this (`text`) while you make the first version. Take it in with the next thing you do; when it changes the motion, ask motion again. Then go on.",
         "note": "Edit only the files in `edit` (a copy for this request). Say what you are doing with run.py studio-step {path} {id} \"...\", look with run.py studio-look {path} {id}, then: run.py studio-reply {path} {id} \"what you changed\"",
         "more": "The user goes on about request {id}: `text` is new, `said` is the talk so far. Change the same files in `edit` further, they hold your last version; look, then answer with run.py studio-reply {path} {id} \"...\"",
         "save": "The user wrote these values to the code. Keep them. next=render: the scene changed, make test frames again, look at the whole video (light, colours, framing, motion, not only what was saved), and show what you found, with suggestions to try, with run.py studio-review {path} FILE.",
@@ -312,6 +314,12 @@ def _places(path, shelf):
 def _begun(home):
     from studio import first
     return first.going(home)
+
+
+def _asked(home):
+    from studio import ask
+    now = ask.pending(home)
+    return {"waits_for_the_user": now[1]["kind"]} if now else {}
 
 
 def _news(path, out, written):
@@ -349,7 +357,7 @@ def wait(path, limit=None):
             _write(home / "handed", {"project": got[-1].get("project"), "at": time.time()})
             (home / "listening").unlink(missing_ok=True)
             still = [{"project": name, "id": s["id"]} if name else s["id"] for name, _, out, _ in places for s in listing(out) if s["status"] in ("read", "working")]
-            still += [{"project": name, "first_version": True} for name, p, _, _ in places if name and _begun(p.parent)]
+            still += [{"project": name, "first_version": True, **_asked(p.parent)} for name, p, _, _ in places if name and _begun(p.parent)]
             print(json.dumps({"studio": "open" if _alive(home / "open.json") else "closed", "events": got, "still_open": still}, ensure_ascii=False, indent=2))
             return 0
         now_open = _alive(home / "open.json")
@@ -382,10 +390,12 @@ def _words(out, n):
 
 
 def _told(out, path, written, e):
-    e = dict(e, then=THEN.get(e["event"], "").format(path=written, id=e.get("id")))
+    e = dict(e, then=THEN.get(e["event"], "").format(path=written, id=e.get("id"), folder="{folder}"))
+    if e["event"] in ("photo", "answer"):
+        from studio import ask, first
+        e = (first if e["event"] == "photo" else ask).told(path.parent, e)
+        e["then"] = e["then"].replace("{folder}", shlex.quote(str(path.parent)))
     if e["event"] == "photo":
-        from studio import first
-        e = first.told(path.parent, e)
         e["then"] += " Write to the user in the language of `wish`." if e["wish"] else " Write to the user in the language you speak with them in Claude Code."
     if e["event"] in ("save", "review", "render"):      # a button was pressed: nothing here shows which language the user writes in
         last = [t["text"] for i in numbers(out)[-1:] for t in _words(out, i) if t["who"] == "me"]

@@ -22,11 +22,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from studio import film, first, manifest, mirror, notes, review, shelf
+from studio import ask, film, first, making, manifest, mirror, notes, review, shelf
 
 WEB = Path(__file__).resolve().parent / "web"
 PAGE, HOME, FIRST = ("index.html", "text/html"), ("home.html", "text/html"), ("first.html", "text/html")
-STATIC = {"/base.js": ("base.js", "text/javascript"), "/shelf.js": ("shelf.js", "text/javascript"), "/home.js": ("home.js", "text/javascript"), "/first.js": ("first.js", "text/javascript"), "/app.js": ("app.js", "text/javascript"), "/space.js": ("space.js", "text/javascript"),
+STATIC = {"/base.js": ("base.js", "text/javascript"), "/shelf.js": ("shelf.js", "text/javascript"), "/home.js": ("home.js", "text/javascript"), "/record.js": ("record.js", "text/javascript"), "/trace.js": ("trace.js", "text/javascript"), "/first.js": ("first.js", "text/javascript"), "/app.js": ("app.js", "text/javascript"), "/space.js": ("space.js", "text/javascript"),
           "/look.js": ("look.js", "text/javascript"), "/memo.js": ("memo.js", "text/javascript"), "/way.js": ("way.js", "text/javascript"), "/chat.js": ("chat.js", "text/javascript"), "/review.js": ("review.js", "text/javascript"), "/film.js": ("film.js", "text/javascript"), "/split.js": ("split.js", "text/javascript"), "/style.css": ("style.css", "text/css")}
 LOCAL = {"127.0.0.1", "localhost"}
 STATIC |= {f"/{n}": (n, "font/woff2") for n in (f"Pretendard-{w}.subset.woff2" for w in ("Regular", "Medium", "SemiBold"))}
@@ -140,7 +140,7 @@ class Studio:
 
     def state(self):
         self.refresh()
-        return {**self.project.state(), "notes": notes.listing(self.project.out), "listening": self.listening(), "review": review.current(self.project.out), "revision": f"{self.boot}/{self.revision}", "error": self.error, "job": self.job.state, **self.site.facts()}
+        return {**self.project.state(), "first": ask.record(self.path.parent), "notes": notes.listing(self.project.out), "listening": self.listening(), "review": review.current(self.project.out), "revision": f"{self.boot}/{self.revision}", "error": self.error, "job": self.job.state, **self.site.facts()}
 
     def listening(self):
         got = [notes.listening(d) for d in (self.project.out, self.home) if d]
@@ -329,6 +329,7 @@ class Desk:
         self.open_project, self.run, self.site = open_project, run, Site()
         self.last, self.closed = time.monotonic(), threading.Event()
         self.folder, self.turning = shelf.root(path), threading.RLock()
+        self.answering = threading.Lock()
         self.jobs, self.talks, self.at, self.handed = {}, {}, None, 0      # at: the project the agent was at last
         if self.folder is None:
             path = Path(path)
@@ -400,9 +401,21 @@ class Desk:
             raise shelf.ShelfError("no-project")
         return {"project": first.start(self.folder, d.get("photo"), d.get("wish", ""))}
 
-    def first(self, name):
-        """A project that has no scene yet. It needs no Blender: the open one stays open."""
-        return {**first.state(shelf.path(self.folder, name).parent, notes.listening(shelf.signs(self.folder))), **self.site.facts()}
+    def answer(self, d):
+        with self.answering:                            # pressed twice: the second one finds the question answered
+            ask.answer(shelf.path(self.folder, d.get("project")).parent, d)
+        return self.first(d["project"], d.get("after"))
+
+    def first(self, name, after=0):
+        """A project that has no scene yet. It needs no Blender: the open one stays open. after: the last step of the agent the page has."""
+        home = shelf.path(self.folder, name).parent
+        return {**first.state(home, notes.listening(shelf.signs(self.folder))), **self.site.facts(), "making": making.state(home) if first.going(home) else None,
+                "live": self.talk(name).after(after if type(after) is int else 0)}
+
+    def wish(self, d):
+        """What the user adds while the first version is being made."""
+        first.wish(shelf.path(self.folder, d.get("project")).parent, d.get("text"))
+        return self.first(d["project"], d.get("after"))
 
     def of(self, name):
         """The studio a page may talk to: a page of another project than the open one must not reach it."""
@@ -419,13 +432,17 @@ class Desk:
         with self.turning:
             if name not in self.talks:
                 out = self._out(name)
-                self.talks[name] = mirror.Mirror(lambda n: notes.folder(out, n))
-                self.talks[name].load([s["id"] for s in notes.listing(out)])
+                self.talks[name] = mirror.Mirror(lambda n: notes.folder(out, n) if n else out / "studio" / "making")
+                self.talks[name].load([0, *(s["id"] for s in notes.listing(out))])
             return self.talks[name]
 
     def _work(self, name):
+        """The requests the agent is at there, whether it looks at a saved scene, whether it makes the first version."""
+        home = shelf.path(self.folder, name).parent
+        if first.going(home):
+            return [], False, first.busy(home)
         out = self._out(name)
-        return [s["id"] for s in notes.listing(out) if s["status"] in ("read", "working")], review.current(out)["busy"]
+        return [s["id"] for s in notes.listing(out) if s["status"] in ("read", "working")], review.current(out)["busy"], False
 
     def _about(self, d):
         """Which project a step of the agent belongs to: the one it names, else the one it was at last."""
@@ -590,8 +607,16 @@ class Handler(BaseHTTPRequestHandler):
             return self._answer(lambda: self.desk.begin(d))
         if path == "/api/chosen":
             return self._answer(lambda: self.desk.chosen(d) if self.desk.folder else None)
+        if path == "/api/answer":
+            return self._answer(lambda: self.desk.answer(d) if self.desk.folder else None)
+        if path == "/api/ask-picture":
+            return self._answer(lambda: ask.picture(shelf.path(self.desk.folder, d.get("project")).parent, d.get("ask"), d.get("frame"), bool(d.get("small"))) if self.desk.folder else None)
         if path == "/api/first":
-            return self._answer(lambda: self.desk.first(d.get("project")) if self.desk.folder else None)
+            return self._answer(lambda: self.desk.first(d.get("project"), d.get("after")) if self.desk.folder else None)
+        if path == "/api/wish":
+            return self._answer(lambda: self.desk.wish(d) if self.desk.folder else None)
+        if path == "/api/made-picture":
+            return self._answer(lambda: making.picture(shelf.path(self.desk.folder, d.get("project")).parent, d.get("id"), bool(d.get("small"))) if self.desk.folder else None)
         if path == "/api/cover":
             return self._answer(lambda: shelf.cover(self.desk.folder, d.get("project")) if self.desk.folder else None)
         try:

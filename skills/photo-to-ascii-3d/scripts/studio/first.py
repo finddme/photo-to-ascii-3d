@@ -178,10 +178,30 @@ def going(home):
         return True
 
 
+def busy(home):
+    """Whether the agent is at it: it took the photo or the last answer, and no question waits for the user."""
+    from studio import ask
+    return _taken(Path(home) / "out") and not ask.pending(home)
+
+
+def _taken(out):
+    """What the user adds while it works does not stop the work, so that does not count."""
+    return all(e.get("event") == "wish" for e in session.events(out)[session.seen(out):])
+
+
+def wish(home, text):
+    """Something the user adds while the scene is being made."""
+    if not isinstance(text, str) or not text.strip() or len(text) > 4000 or not going(home):
+        raise FirstError("bad-request", "wish")
+    add(Path(home) / "out", {"kind": "wish", "text": text.strip()})
+    session.record(Path(home) / "out", {"event": "wish", "text": text.strip()})
+
+
 def state(home, listening):
-    """For the page. read: the agent has taken the photo."""
-    out = Path(home) / "out"
-    return {"entries": entries(home), "read": session.seen(out) > 0, "listening": listening, "going": going(home)}
+    """For the page. read: the agent has taken what the user sent last. ask: the question that waits for the user."""
+    from studio import ask
+    out, now = Path(home) / "out", ask.pending(home)
+    return {"record": ask.record(home), "ask": now and {**now[1], "id": now[0]}, "title": ask.title(home), "read": _taken(out), "path": ask.way(home), "listening": listening, "going": going(home)}
 
 
 def told(home, event):

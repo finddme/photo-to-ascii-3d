@@ -22,7 +22,8 @@
 <div id="away" hidden><h2 id="awayhead"></h2><p id="awaywhy"></p><div class="acts"><button id="awayhere" type="button" class="go"></button><a id="awayall" href="/"></a></div></div>
 <main>
   <p id="notice" role="alert" hidden></p>
-  <div id="port"><img id="shot" alt=""></div>
+  <div id="port"><div id="stage" class="making"><figure id="pic"><img id="shot" alt=""><figcaption id="pictag" hidden></figcaption></figure></div></div>
+  <div id="low" hidden></div>
 </main>
 <aside>
   <div id="told" role="log">
@@ -32,15 +33,20 @@
       <p id="keeps"></p>
     </section>
     <section id="going" hidden>
-      <p id="wished"></p>
+      <div id="folds"></div>
+      <details id="before" class="past" hidden><summary></summary><div></div></details>
       <ul id="stages"></ul>
+      <div id="doing"></div>
       <p id="where"></p>
+      <div id="asking" hidden><p id="asktext"></p><ul id="askmade" class="dots"></ul><p id="askdoubt" class="soft"></p><div id="askcard"><p id="askq"></p><p id="askform" class="soft"></p><div class="acts" id="askacts"></div><p id="askhint" class="soft"></p></div></div>
     </section>
   </div>
   <div id="wishline" hidden><textarea id="wish" rows="2" maxlength="4000"></textarea><button id="other" type="button" class="link"></button><button id="start" type="button"></button></div>
 </aside>
 <script src="/base.js"></script>
 <script src="/shelf.js"></script>
+<script src="/record.js"></script>
+<script src="/trace.js"></script>
 <script src="/first.js"></script>
 </body>
 </html>

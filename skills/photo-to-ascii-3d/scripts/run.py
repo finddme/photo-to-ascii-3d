@@ -20,6 +20,9 @@
                                                       your draft for request ID from where it was made; the page shows it as a step
     run.py studio-review studio.json FILE             show what you found after a save, with suggestions the user can try
     run.py studio-reply studio.json ID "TEXT"         answer request ID: the studio shows before and after
+    run.py studio-stage PROJECT "TEXT" [--picture FILE]
+                                                      while a first version is being made: a sentence, and a picture, on the page
+    run.py studio-ask PROJECT FILE                    a question about a first version (hero, motion, first frames): the page asks it
     run.py clean DIR                                  delete render passes and frames, test and previz folders (keeps the mp4)
 
 Environment: --venv DIR (any position) or ASCII3D_VENV, default <skill>/.venv. Blender: ASCII3D_BLENDER,
@@ -246,6 +249,17 @@ def main():
             fail("usage: run.py studio-review studio.json FILE.json")
         from studio import review
         raise SystemExit(review.send(*rest))
+    elif cmd == "studio-ask":
+        if len(rest) != 2:
+            fail("usage: run.py studio-ask PROJECT_FOLDER FILE.json")
+        from studio import ask
+        raise SystemExit(ask.send(*rest))
+    elif cmd == "studio-stage":
+        picture = opt(rest, "--picture", "")
+        if len(rest) != 2:
+            fail('usage: run.py studio-stage PROJECT_FOLDER "TEXT" [--picture FILE]')
+        from studio import making
+        raise SystemExit(making.tell(*rest, picture or None))
     elif cmd in ("studio-wait", "studio-step", "studio-reply"):        # files only: no Blender, no packages, also from outside a container
         from studio import notes
         if cmd == "studio-wait":
@@ -288,6 +302,8 @@ def main():
         elif cmd == "test":
             shutil.rmtree(out / "test", ignore_errors=True)
             stamp = scene_stamp(scene)
+            (out / "test").mkdir(parents=True)
+            (out / "test" / "wanted.json").write_text('{"of": %d}' % len(frames.split(",")))      # an open studio tells how far it is
             run_blender(venv, scene, ["--out", str(out / "test" / "passes"), "--only", frames])
             (out / "test" / "passes" / "scene.sha256").write_text(stamp)
             tool(venv, "convert", ["--passes", str(out / "test" / "passes"), "--out", str(out / "test" / "frames"), "--only", frames])

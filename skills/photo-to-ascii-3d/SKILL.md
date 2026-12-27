@@ -47,7 +47,7 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/run.py <command> ...
 ```
 
 Commands: `setup`, `grid`, `palette`, `check`, `test`, `previz`, `render`,
-`convert`, `video`, `sheet`, `clean`, `studio`, `studio-wait`, `studio-step`, `studio-look`, `studio-review`, `studio-reply`,
+`convert`, `video`, `sheet`, `clean`, `studio`, `studio-wait`, `studio-ask`, `studio-stage`, `studio-step`, `studio-look`, `studio-review`, `studio-reply`,
 `restyle`.
 Write everything (photo copy, `analysis.md`, `scene.py`, outputs) in the
 user's working directory, one folder per photo, never inside the skill folder.
@@ -71,6 +71,10 @@ user's working directory, one folder per photo, never inside the skill folder.
 Ask only at the gates. Put everything for one gate in one message. If the
 user says "just decide", skip gates A and the hero question, record each
 choice as an assumption, and still stop at gate B.
+
+When the project was started from a photo in the studio, the hero question and gates
+A and B are asked on its page with `studio-ask`: "A first version" in
+[references/studio.md](references/studio.md). Gate S stays here.
 
 **Gate S: setup (first run only).** Setup downloads Blender (about 400 MB)
 and a few Python packages. Say what will be downloaded and where, and ask

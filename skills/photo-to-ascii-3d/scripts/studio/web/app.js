@@ -21,9 +21,7 @@ const KO = {
   why: "바꾸기 전: ", range: (a, b) => `${a}부터 ${b}까지 쓸 수 있어서 가장 가까운 값으로 맞췄어요.`, badNumber: "숫자로 적어 주세요.", oldPic: "이전 장면", filmOld: "썸네일 갱신 중",
   pending: "작성 중인 요청 이어 쓰기", remove: n => `${n}개 삭제`, removeWarn: n => `적용한 요청 ${n}개는 기록만 지워지고 장면은 그대로예요. 지운 뒤에는 그 요청만 따로 되돌릴 수 없어요.`, removeYes: "삭제", removed: n => `요청 ${n}개를 삭제했어요.`, removeUndo: "실행 취소", inCode: "코드 위치",
   keep: "적용", decline: "적용 안 함", okay: "확인", takeOut: "적용 취소", keepAll: n => `${n}개 적용`, keepNone: "적용할 요청을 선택하세요", pickAll: "전체 선택", pickNone: "선택 해제", applying: "적용하는 중…", pickOne: n => `요청 ${n} 선택`, doneHead: n => `끝난 요청 ${n}개`, steps: "진행 과정",
-  min: "분", talkAsk: "무엇을 바꿀까요?", unpick: "선택 해제", follow: n => `요청 ${n}에 이어서`, followOff: "새 요청", thinking: "생각하는 중", didAll: n => `작업 내역 ${n}`,
-  asks: "Claude Code에서 허락을 기다리고 있어요. 그 창에서 확인해 주세요.", stopped: "에이전트가 답을 보내지 않고 멈췄어요. Claude Code에서 이어서 해 달라고 말해 주세요.",
-  doCode: "장면 코드", doList: "조절값 목록", doEdit: f => `${f} 수정`, doRead: f => `${f} 읽기`, doPicture: "이미지 확인", doLook: "미리보기 만들기", doReview: "리뷰 전달", doFind: "코드 검색", doWeb: "웹 검색", doRun: "명령 실행", doHelper: "도우미에게 위임",
+  min: "분", talkAsk: "무엇을 바꿀까요?", unpick: "선택 해제", follow: n => `요청 ${n}에 이어서`, followOff: "새 요청",
   foundChat: "AI 리뷰가 도착했어요.", foundOpen: "리뷰 보기",
   reloadPage: "스튜디오가 새 버전으로 다시 켜졌어요. 이 창을 새로고침해 주세요.", restart: "스튜디오가 업데이트됐어요. 스튜디오를 껐다가 다시 켠 뒤 새로고침해 주세요.",
   loading: "불러오는 중", drawing1: "그리는 중", wasEarly: "요청 당시", removeOne: "삭제", judging: "처리하는 중…", badColor: "색은 #ffcc00처럼 여섯 자리로 적어 주세요.", boxMiss: "카메라 뷰 안쪽을 끌어서 선택하세요.",
@@ -78,9 +76,7 @@ const EN = {
   why: "Before your change: ", range: (a, b) => `Use a value from ${a} to ${b}. The nearest one was set.`, badNumber: "Type a number.", oldPic: "Earlier scene", filmOld: "Updating thumbnails",
   pending: "Continue your unsent request", remove: n => `Delete ${n}`, removeWarn: n => `${n} applied ${n === 1 ? "request" : "requests"}: only the record is deleted, the scene stays. You can no longer undo it separately.`, removeYes: "Delete", removed: n => `Deleted ${n} ${n === 1 ? "request" : "requests"}.`, removeUndo: "Undo", inCode: "Show code",
   keep: "Apply", decline: "Skip", okay: "OK", takeOut: "Undo apply", keepAll: n => `Apply ${n} selected`, keepNone: "Select what to apply", pickAll: "Select all", pickNone: "Select none", applying: "Merging and checking…", pickOne: n => `Select ${n}`, doneHead: n => `Finished requests (${n})`, steps: "Progress",
-  min: "m", talkAsk: "What should change?", unpick: "Clear", follow: n => `Following up on ${n}`, followOff: "New request", thinking: "Thinking", didAll: n => `${n} ${n === 1 ? "step" : "steps"}`,
-  asks: "Waiting for your permission in Claude Code. Please look there.", stopped: "The agent stopped without an answer. Tell it to continue in Claude Code.",
-  doCode: "the scene", doList: "the list of values", doEdit: f => `Change ${f}`, doRead: f => `Read ${f}`, doPicture: "Look at a picture", doLook: "Drawing it", doReview: "Send the review", doFind: "Search the code", doWeb: "Search the web", doRun: "Run a command", doHelper: "Ask a helper",
+  min: "m", talkAsk: "What should change?", unpick: "Clear", follow: n => `Following up on ${n}`, followOff: "New request",
   foundChat: "The AI review is ready.", foundOpen: "Open review",
   reloadPage: "The studio restarted in a new version. Reload this page.", restart: "The studio was updated. Stop the studio program and start it again, then reload this page.",
   loading: "loading", drawing1: "drawing", wasEarly: "when asked", removeOne: "Delete", judging: "Working on it…", badColor: "Enter a color with six digits, such as #ffcc00.", boxMiss: "Draw the box inside the picture of the video.",
@@ -510,7 +506,7 @@ async function poll() {
     note("version", !s.version || s.updated ? T.restart : s.version !== version ? T.reloadPage : "");
     if (!saving && saves === look.saves) {
       if (!state || s.revision !== state.revision || kept(s) !== kept(state)) load(s);      // also when another window, or this one just before it was reloaded, saved
-      job(s.job); if (s.job.state !== "running") $("restyle").hidden = !s.restyle; state.restyle = s.restyle; found.told(s.review); memo.told(s.notes, s.listening); video.told(s.film);
+      job(s.job); if (s.job.state !== "running") $("restyle").hidden = !s.restyle; state.restyle = s.restyle; found.told(s.review); memo.told(s.notes, s.listening); video.told(s.film); record.box(s.first);
     }
   } catch (e) {
     if (e.code === "not-open") opened = false;                   // the studio was restarted

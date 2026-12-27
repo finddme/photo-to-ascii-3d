@@ -183,6 +183,8 @@ docker run --rm -u "$(id -u):$(id -g)" -v <repo>:/skill -v "$PWD":/work -w /work
 | `sheet FRAMES --out FILE` | contact sheet of frames (`--passes DIR` for Blender's color) |
 | `studio FOLDER [--port 8765]` | the studio page (below), on this machine only. FOLDER is one project, or a folder with several: then it opens on their list |
 | `studio-wait FOLDER` | for Claude: ends when you saved values or sent a request, and prints it |
+| `studio-ask FOLDER FILE` | for Claude: asks you about a new project on the page: the subject, the motion, the first frames |
+| `studio-stage FOLDER "TEXT" [--picture FILE]` | for Claude: shows on the page how a new project is coming along |
 | `studio-step studio.json ID "TEXT"` | for Claude: says on the page what it is doing |
 | `studio-look studio.json ID` | for Claude: a picture of its draft, from where the request was made; also shown on the page |
 | `studio-review studio.json FILE` | for Claude: shows what it found after a save, with suggestions you can try |
@@ -200,8 +202,11 @@ With several projects side by side in one folder, ask for that folder: the studi
 page with all of them, says which ones wait for your answer, and lets you go from one to
 another at the name on the top left. One is open at a time; a video being made goes on.
 The same page starts a new one: drop a photo (an empty folder is fine), say what should happen in the video, and
-press *Start*. Claude Code takes it from there and asks its questions in its own window; the
-project turns into the studio once the first frames are approved. The photo is copied into the new
+press *Start*. Claude Code takes it from there and asks on the page: what the photo is about when
+that is unclear, which of two or three motions, and whether the first frames are right. Pick one, write your own, or leave the
+first two to it. While it works you see what it says and does, and the scene as it grows beside your photo; you can
+add something at any time. Your decisions stay listed there, and the
+project turns into the studio once you approve the first frames. The photo is copied into the new
 project without its location and camera data.
 
 The picture is either the *Video* or *Explore*: go round the scene from any

@@ -2,12 +2,14 @@
 
 `run.py studio studio.json` opens a page where the user turns a few values you
 picked, looks round the scene, bends the camera path, and tells you in a chat what to change,
-with a box on a part or without. You work with files and six commands; the page is for the user.
+with a box on a part or without. You work with files and a few commands; the page is for the user.
 
 | Command | What it does |
 |---|---|
 | `run.py studio FOLDER` | the server and the page. FOLDER is one project (the folder with its `studio.json`), or a folder with several projects in it: see "Several projects". Run it in the background; it prints the address |
 | `run.py studio-wait FOLDER` | the same FOLDER: ends as soon as the user did something, and prints it as JSON |
+| `run.py studio-ask PROJECT_FOLDER FILE` | shows a question of a first version on the page: see "A first version" |
+| `run.py studio-stage PROJECT_FOLDER "TEXT" [--picture FILE]` | while you make a first version: a sentence on the page, with a picture (PNG or JPEG) |
 | `run.py studio-step studio.json ID "TEXT"` | one line on the page: what you are doing about request ID |
 | `run.py studio-look studio.json ID ["TEXT"] [--frames 60,180]` | draws your draft for request ID from where it was made, prints the paths (needs Blender). The page shows the picture as a step, with TEXT. `--frames` adds moments of the video |
 | `run.py studio-reply studio.json ID "TEXT"` | your answer to request ID; the page then shows before and after |
@@ -16,7 +18,7 @@ with a box on a part or without. You work with files and six commands; the page 
 
 The server needs test frames (`run.py test`). In Docker add `--host 0.0.0.0`
 to the server and `-p 127.0.0.1:8765:8765` to `docker run`, never a wider
-address (`mirror.py` finds the page on port 8765; for another one set `ASCII_STUDIO_PORT` where Claude Code runs). `studio-wait`, `studio-step`, `studio-review` and `studio-reply` only read and write files, so they
+address (`mirror.py` finds the page on port 8765; for another one set `ASCII_STUDIO_PORT` where Claude Code runs). `studio-wait`, `studio-ask`, `studio-stage`, `studio-step`, `studio-review` and `studio-reply` only read and write files, so they
 also work outside the container. Started inside it, they print paths of the
 container (`/work/out/...`): the same files are in the mounted folder.
 
@@ -113,12 +115,63 @@ Each event has a `then` line. More than one event can come at once; read all.
 
 **`photo`** (a folder of projects only): the user started a new project on the page. `photo` is an upright copy
 in the new `folder`, `wish` what should happen in the video (may be empty). Make the first version there with
-[../SKILL.md](../SKILL.md), from step 1 on: `scene.py` in `folder`, output in `out`. The gates stay as they are and are
-asked in Claude Code; the page tells the user so. `wish` answers part of gate A, never all of it. The name of the
-folder comes from the file and stays; the user sees the `title` you give in `studio.json`. Write that file
-last, when the test frames are approved: the page of this project turns into the studio at that moment.
-Until then `still_open` lists the project with `"first_version": true`. Run `studio-wait` again at once and
-keep it running: requests about other projects can come meanwhile.
+[../SKILL.md](../SKILL.md), from step 1 on: `scene.py` in `folder`, output in `out`. The hero question, gate A and
+gate B are asked on the page: see "A first version" below. `wish` answers part of gate A, never all of it. The name of the
+folder comes from the file and stays; the user sees the `title` you give. Run `studio-wait` again at once and
+keep it running: requests about other projects can come meanwhile. Until there is a `studio.json`, `still_open` lists
+the project with `"first_version": true`, and with `"waits_for_the_user": true` while a question of yours is open: then it is not your turn.
+
+**`answer`**: the user answered a question of a first version. `about` is `hero`, `motion` or `frames`; `then` says what comes next.
+
+**`wish`**: while you make a first version, the user added something (`text`). Take it in with the next thing you do; if it changes the motion, ask `motion` again.
+
+### A first version
+
+The page shows the work while it goes on: your words and steps (through the hooks), and every new picture beside the photo. The studio finds
+`check.png`, `clay.png` and finished test frames in the project's `out` by itself, and counts the frames of a running `run.py test`. So:
+
+- Render into `out` of the project, trials too. What lands elsewhere is not seen.
+- Before each piece of work say in a sentence, in the user's language, what you are about to do or what you see. Give each Bash call a `description` in that language.
+- Get a first `run.py check` early, with rough shapes, and again after each larger step: until then the user has nothing to look at.
+- Show anything else worth seeing (measured points, a plan) with `studio-stage`. Without the hooks, use it for the sentences too.
+- Keep `studio-wait` running in the background meanwhile: the user can add a `wish` at any time.
+
+Write a question as JSON and send it with `run.py studio-ask PROJECT_FOLDER FILE`. It is checked first; `not sent: ...` says
+what to correct. One question is open at a time, and the user's answer arrives as an `answer` event. Do not go on with what
+a question decides before that. Ask in this order; `frames` is refused until the motion was answered. Write every
+text in the user's language. Permissions and setup (gate S) stay in Claude Code. The answers stay on the page as a record.
+
+**1. `hero`**, only when it is unclear what the photo is about. 2 to 4 options; `box` is `[left, top, right, bottom]` in shares of the photo (0 to 1):
+
+```json
+{ "kind": "hero", "title": "Hotel lobby tree", "text": "What is the photo about? The camera and the event turn to it.",
+  "options": [ { "label": "Christmas tree", "box": [0.17, 0.15, 0.83, 0.72] }, { "label": "Presents", "box": [0.2, 0.74, 0.84, 0.92] } ],
+  "pick": 0, "why": "It is the brightest and fills the middle." }
+```
+
+**2. `motion`** (gate A), always. `text` is your reading of the photo, with what you leave out (people). 2 or 3 options; `path` is 2 to 8 points
+`[x, y]` in shares of the photo, roughly where the look of the camera goes. `shape` (`9:16`, `1:1`, `16:9`), `seconds` (8, 12, 16) and `loop` are
+your proposal; the user can change them:
+
+```json
+{ "kind": "motion", "title": "Hotel lobby tree", "text": "A quiet hotel lobby at night. The two people at the back are left out unless you want them.",
+  "options": [ { "label": "Walk in, look up", "start": "The photo as it is", "move": "Closer, then up to the star", "event": "The star comes on last",
+                 "note": "Calm, and stays near the photo.", "path": [[0.5, 0.9], [0.5, 0.6], [0.5, 0.3]] },
+               { "label": "From dark to the lobby", "start": "Only the tree, on black", "move": "Slowly back", "event": "The lobby appears around it",
+                 "note": "The photo comes at the end.", "path": [[0.5, 0.55], [0.5, 0.85]] } ],
+  "pick": 0, "why": "it shows the depth best.", "shape": "9:16", "seconds": 16, "loop": false }
+```
+
+**3. `frames`** (gate B), always, after `run.py test` and your own look at the frames. The pictures are taken from `out/test` and copied. `made_up` lists what the photo does not
+show and you built anyway, `doubt` what looks wrong to you. `frames` (numbers, up to 12) and `show` (the one shown large) may be left out:
+
+```json
+{ "kind": "frames", "text": "The first frames are ready.", "made_up": ["Sofas on the left side"], "doubt": "The top of the tree looks a little thin to me.",
+  "frames": [1, 60, 120, 180, 240, 300, 384], "show": 300 }
+```
+
+The user approves, or says what should be different: then change the scene, draw the frames again and ask again. After the yes write `studio.json`
+(section 1), last of all: the page turns into the studio at that moment. That yes is not the one for the full render; it comes with "Make video".
 
 **`save`**: the values are in the code already. Never set them back silently.
 Look at the picture with them and say if something new went wrong because of

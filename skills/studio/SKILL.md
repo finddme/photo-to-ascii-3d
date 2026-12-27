@@ -39,7 +39,8 @@ hooks:
 Works on scenes made with the `photo-to-ascii-3d` skill (a folder with
 `scene.py` and test frames in `out/`). No such folder yet: open the studio on the
 folder where the projects are to be, also when it is empty. The user puts a photo in on the
-page, and you make the first version when `studio-wait` tells you.
+page, and you make the first version when `studio-wait` tells you. Ask its questions with
+`studio-ask`, on the page, not here, and let the user watch: pictures into the project's `out`, a sentence before each step.
 
 1. Read [../photo-to-ascii-3d/references/studio.md](../photo-to-ascii-3d/references/studio.md)
    and follow it. The commands are in
