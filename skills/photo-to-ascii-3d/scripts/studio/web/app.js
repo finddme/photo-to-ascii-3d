@@ -497,6 +497,7 @@ const kept = s => JSON.stringify([s.camera, s.knobs.map(k => [k.id, k.value])]);
 let opened = !project;                                          // in a folder of projects this one has to be made the open one first
 async function openIt() {
   if (!state) work("open", SAY.opening);
+  if (project && !state && (await api("/api/first", { project }).catch(() => null))?.going) return location.reload();      // its studio.json is gone again: the page of the first version
   try { await api("/api/open", { project }); opened = true; shelf.away(null); } catch (e) { if (!e.code || e.code === "token") throw e; shelf.away(e); }
   work("open", "");
 }
@@ -597,4 +598,4 @@ for (const [id, t] of [["undo", T.undo], ["redo", T.redo], ["in", T.zoomIn], ["o
 $("photo").title = T.photoTip; $("phototag").textContent = T.photoTag; $("photo").addEventListener("click", () => compare("photo"));
 $("real").title = T.real; $("scrub").setAttribute("aria-label", T.time); $("film").setAttribute("aria-label", T.time); $("views").setAttribute("aria-label", T.view);
 $("awayhere").addEventListener("click", () => { opened = false; poll(); });
-addEventListener("DOMContentLoaded", () => { keys(); poll(); });
+addEventListener("DOMContentLoaded", () => { keys(); poll(); if (project) shelf.drops(null); });

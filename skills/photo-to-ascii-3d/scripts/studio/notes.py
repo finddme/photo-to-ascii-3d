@@ -280,7 +280,8 @@ def sign(out):
 
 # ---------------------------------------------------------------- the agent's side: run.py studio-wait, -step, -look, -reply
 
-THEN = {"note": "Edit only the files in `edit` (a copy for this request). Say what you are doing with run.py studio-step {path} {id} \"...\", look with run.py studio-look {path} {id}, then: run.py studio-reply {path} {id} \"what you changed\"",
+THEN = {"photo": "The user started a new project in the studio from this photo; `wish` is what should happen in the video (empty: suggest). Make the first version in `folder` with the photo-to-ascii-3d skill, from its step 1 on, everything inside that folder and the output in its `out`. Ask at the gates in Claude Code, as that skill says. When the test frames are approved, pick the values and write studio.json last (references/studio.md): the page turns into the studio then. Keep studio-wait running meanwhile.",
+        "note": "Edit only the files in `edit` (a copy for this request). Say what you are doing with run.py studio-step {path} {id} \"...\", look with run.py studio-look {path} {id}, then: run.py studio-reply {path} {id} \"what you changed\"",
         "more": "The user goes on about request {id}: `text` is new, `said` is the talk so far. Change the same files in `edit` further, they hold your last version; look, then answer with run.py studio-reply {path} {id} \"...\"",
         "save": "The user wrote these values to the code. Keep them. next=render: the scene changed, make test frames again, look at the whole video (light, colours, framing, motion, not only what was saved), and show what you found, with suggestions to try, with run.py studio-review {path} FILE.",
         "review": "The user asks you to review the scene as it is saved now. If scene.py is newer than the test frames, make them again first. Look at the whole video (light, colours, framing, motion, what the photo has and the scene lacks), then show what you found, with suggestions to try, with run.py studio-review {path} FILE, also when nothing is wrong.",
@@ -297,15 +298,20 @@ def _places(path, shelf):
     """-> [(name or None, studio.json, its folder out, how the agent is to write that studio.json)]"""
     if shelf is None:
         return [(None, path, manifest.load(path)["out"], path.name)]
-    from studio.shelf import names
+    from studio.shelf import names, out
     got = []
     for name in names(shelf):
         p = shelf / name / "studio.json"
         try:
-            got.append((name, p, manifest.load(p)["out"], shlex.quote(str(p))))
+            got.append((name, p, out(shelf, name), shlex.quote(str(p))))
         except manifest.ManifestError:                  # being written, or broken: the home page says so
             pass
     return got
+
+
+def _begun(home):
+    from studio import first
+    return first.going(home)
 
 
 def _news(path, out, written):
@@ -343,6 +349,7 @@ def wait(path, limit=None):
             _write(home / "handed", {"project": got[-1].get("project"), "at": time.time()})
             (home / "listening").unlink(missing_ok=True)
             still = [{"project": name, "id": s["id"]} if name else s["id"] for name, _, out, _ in places for s in listing(out) if s["status"] in ("read", "working")]
+            still += [{"project": name, "first_version": True} for name, p, _, _ in places if name and _begun(p.parent)]
             print(json.dumps({"studio": "open" if _alive(home / "open.json") else "closed", "events": got, "still_open": still}, ensure_ascii=False, indent=2))
             return 0
         now_open = _alive(home / "open.json")
@@ -376,6 +383,10 @@ def _words(out, n):
 
 def _told(out, path, written, e):
     e = dict(e, then=THEN.get(e["event"], "").format(path=written, id=e.get("id")))
+    if e["event"] == "photo":
+        from studio import first
+        e = first.told(path.parent, e)
+        e["then"] += " Write to the user in the language of `wish`." if e["wish"] else " Write to the user in the language you speak with them in Claude Code."
     if e["event"] in ("save", "review", "render"):      # a button was pressed: nothing here shows which language the user writes in
         last = [t["text"] for i in numbers(out)[-1:] for t in _words(out, i) if t["who"] == "me"]
         e["then"] += " Write to the user in the language of `their_last_words`." if last else " Write to the user in the language you speak with them in Claude Code."

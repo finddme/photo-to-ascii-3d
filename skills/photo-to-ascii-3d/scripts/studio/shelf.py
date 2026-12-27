@@ -1,6 +1,6 @@
 """A folder with several projects: what the home page and the project menu show of each.
 
-A project is a direct subfolder with a studio.json. Nothing deeper and nothing elsewhere is looked at. The folder itself
+A project is a direct subfolder with a studio.json, or one that was started here from a photo (first.py). Nothing deeper and nothing elsewhere is looked at. The folder itself
 gets one hidden subfolder, `.studio`, with the signs of life of the studio and of the agent (notes.py)."""
 import io
 import json
@@ -8,7 +8,7 @@ import threading
 import time
 from pathlib import Path
 
-from studio import film, manifest, notes, session
+from studio import film, first, manifest, notes, session
 
 PLACES = ("frames", "test/frames", "previz/frames")     # where run.py puts finished ASCII pictures
 CHANGES = ("save", "applied", "undone")
@@ -34,7 +34,7 @@ def signs(folder):
 
 def names(folder):
     try:
-        return sorted(p.name for p in Path(folder).iterdir() if not p.name.startswith(".") and (p / "studio.json").is_file())
+        return sorted(p.name for p in Path(folder).iterdir() if not p.name.startswith(".") and ((p / "studio.json").is_file() or (p / "out" / "studio" / "first.json").is_file()))
     except OSError:
         return []
 
@@ -44,6 +44,12 @@ def path(folder, name):
     if name not in names(folder):
         raise ShelfError("no-project", str(name)[:200])
     return Path(folder) / name / "studio.json"
+
+
+def out(folder, name):
+    """Where a project keeps what was made of it."""
+    p = path(folder, name)
+    return p.parent / "out" if first.going(p.parent) else manifest.load(p)["out"]
 
 
 def _time(p):
@@ -107,6 +113,11 @@ def _status(m, making):
 
 def entry(folder, name, making=False):
     p = Path(folder) / name / "studio.json"
+    if first.going(p.parent):
+        photo, made = first.photo(p.parent), p.parent / "out"
+        size, log = photo and _size(photo), made / "studio" / "session.json"
+        return {"name": name, "title": "", "status": {"kind": "started" if session.seen(made) else "sent"}, "at": _time(log),
+                "cover": f"{photo.name}@{_time(photo)}" if size else None, "size": size}
     try:
         m = manifest.load(p)
     except manifest.ManifestError as e:
@@ -123,14 +134,15 @@ def listing(folder, making=()):
     got = [entry(folder, n, n in making) for n in names(folder)]
     titles = [e["title"] for e in got]
     for e in got:
-        e["twin"] = titles.count(e["title"]) > 1        # the page adds the name of the folder
+        e["twin"] = e["title"] != "" and titles.count(e["title"]) > 1        # the page adds the name of the folder
     return sorted(got, key=lambda e: (e["status"]["kind"] == "broken", -e["at"]))
 
 
 def cover(folder, name):
     """-> (JPEG bytes, kind)"""
     from PIL import Image, ImageOps
-    p = _cover(manifest.load(path(folder, name)))
+    p = path(folder, name)
+    p = first.photo(p.parent) if first.going(p.parent) else _cover(manifest.load(p))
     if not p or not _size(p):
         raise ShelfError("no-picture")
     key = (str(p), _time(p))

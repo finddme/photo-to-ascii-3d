@@ -22,11 +22,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from studio import film, manifest, mirror, notes, review, shelf
+from studio import film, first, manifest, mirror, notes, review, shelf
 
 WEB = Path(__file__).resolve().parent / "web"
-PAGE, HOME = ("index.html", "text/html"), ("home.html", "text/html")
-STATIC = {"/base.js": ("base.js", "text/javascript"), "/shelf.js": ("shelf.js", "text/javascript"), "/home.js": ("home.js", "text/javascript"), "/app.js": ("app.js", "text/javascript"), "/space.js": ("space.js", "text/javascript"),
+PAGE, HOME, FIRST = ("index.html", "text/html"), ("home.html", "text/html"), ("first.html", "text/html")
+STATIC = {"/base.js": ("base.js", "text/javascript"), "/shelf.js": ("shelf.js", "text/javascript"), "/home.js": ("home.js", "text/javascript"), "/first.js": ("first.js", "text/javascript"), "/app.js": ("app.js", "text/javascript"), "/space.js": ("space.js", "text/javascript"),
           "/look.js": ("look.js", "text/javascript"), "/memo.js": ("memo.js", "text/javascript"), "/way.js": ("way.js", "text/javascript"), "/chat.js": ("chat.js", "text/javascript"), "/review.js": ("review.js", "text/javascript"), "/film.js": ("film.js", "text/javascript"), "/split.js": ("split.js", "text/javascript"), "/style.css": ("style.css", "text/css")}
 LOCAL = {"127.0.0.1", "localhost"}
 STATIC |= {f"/{n}": (n, "font/woff2") for n in (f"Pretendard-{w}.subset.woff2" for w in ("Regular", "Medium", "SemiBold"))}
@@ -43,7 +43,7 @@ class Site:
     """The files of the page, as they were when the server started: a page must not be newer than its server."""
 
     def __init__(self):
-        self.pages = {n: (WEB / n).read_bytes() for n, _ in (PAGE, HOME, *STATIC.values())}
+        self.pages = {n: (WEB / n).read_bytes() for n, _ in (PAGE, HOME, FIRST, *STATIC.values())}
         self.files = self._files()
         self.version = hashlib.sha256(b"".join(self.pages.values())).hexdigest()[:12]
 
@@ -373,6 +373,37 @@ class Desk:
                 self.now = name, new
             return {"open": name}
 
+    def page(self, path):
+        """Which page an address shows, or None."""
+        if path == "/":
+            return PAGE if self.folder is None else HOME
+        there = re.fullmatch(r"/(p|new)/([^/]+)/?", path) if self.folder is not None else None
+        if not there:
+            return None
+        name = unquote(there[2])
+        return FIRST if there[1] == "new" or name in shelf.names(self.folder) and first.going(self.folder / name) else PAGE
+
+    def take(self, data, name):
+        """A photo for a new project."""
+        if self.folder is None:
+            raise shelf.ShelfError("no-project")
+        return {"photo": first.take(self.folder, data, name)}
+
+    def chosen(self, d):
+        """The photo itself: of a project that was started, or one chosen for a new one."""
+        if "project" in d:
+            return first.begun(shelf.path(self.folder, d["project"]).parent)
+        return first.picture(self.folder, d.get("photo"))
+
+    def begin(self, d):
+        if self.folder is None:
+            raise shelf.ShelfError("no-project")
+        return {"project": first.start(self.folder, d.get("photo"), d.get("wish", ""))}
+
+    def first(self, name):
+        """A project that has no scene yet. It needs no Blender: the open one stays open."""
+        return {**first.state(shelf.path(self.folder, name).parent, notes.listening(shelf.signs(self.folder))), **self.site.facts()}
+
     def of(self, name):
         """The studio a page may talk to: a page of another project than the open one must not reach it."""
         at, studio = self.now
@@ -381,7 +412,7 @@ class Desk:
         return studio
 
     def _out(self, name):
-        return manifest.load(shelf.path(self.folder, name))["out"]
+        return shelf.out(self.folder, name)
 
     def talk(self, name):
         """What the agent said and did in a project, also while another one is open."""
@@ -501,11 +532,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path, desk = urlsplit(self.path).path, self.desk
-        page = STATIC.get(path)
-        if path == "/":
-            page = PAGE if desk.folder is None else HOME
-        elif desk.folder is not None and re.fullmatch(r"/p/[^/]+/?", path):
-            page = PAGE
+        page = STATIC.get(path) or desk.page(path)
         if page:
             if not self._local():
                 return self._refuse(403, "not-local")
@@ -544,6 +571,11 @@ class Handler(BaseHTTPRequestHandler):
         if not self._allowed():
             return
         size = self.headers.get("Content-Length", "")
+        if self.path == "/api/photo":
+            if not size.isdigit() or int(size) > first.MOST:
+                return self._refuse(413, "photo-large")
+            data = self.rfile.read(int(size))
+            return self._answer(lambda: self.desk.take(data, unquote(self.headers.get("X-Studio-Name", ""))))
         if not size.isdigit() or int(size) > (MAX_NOTE if self.path == "/api/note" else MAX_BODY):
             return self._refuse(413, "bad-request")
         try:
@@ -554,6 +586,12 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path == "/api/open":
             return self._answer(lambda: self.desk.open(d.get("project")))
+        if path == "/api/start":
+            return self._answer(lambda: self.desk.begin(d))
+        if path == "/api/chosen":
+            return self._answer(lambda: self.desk.chosen(d) if self.desk.folder else None)
+        if path == "/api/first":
+            return self._answer(lambda: self.desk.first(d.get("project")) if self.desk.folder else None)
         if path == "/api/cover":
             return self._answer(lambda: shelf.cover(self.desk.folder, d.get("project")) if self.desk.folder else None)
         try:

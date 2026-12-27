@@ -16,7 +16,8 @@ async function api(path, body, retry = true) {
 }
 async function ask(path, body, retry, keep) {
   const headers = { "X-Studio-Token": token }; if (project) headers["X-Studio-Project"] = encodeURIComponent(project);
-  const text = body && JSON.stringify(body), r = await fetch(path, { method: body ? "POST" : "GET", headers, body: text, keepalive: keep && text.length < 20000 });
+  const file = body instanceof Blob; if (file) headers["X-Studio-Name"] = encodeURIComponent(body.name || "");
+  const text = file ? body : body && JSON.stringify(body), r = await fetch(path, { method: body ? "POST" : "GET", headers, body: text, keepalive: keep && text.length < 20000 });
   if (r.status === 204) return null;
   if (!r.ok) {
     const e = await r.json().catch(() => ({}));

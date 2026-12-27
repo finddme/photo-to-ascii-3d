@@ -199,6 +199,10 @@ machine (`http://127.0.0.1:8765`):
 With several projects side by side in one folder, ask for that folder: the studio then opens on a
 page with all of them, says which ones wait for your answer, and lets you go from one to
 another at the name on the top left. One is open at a time; a video being made goes on.
+The same page starts a new one: drop a photo (an empty folder is fine), say what should happen in the video, and
+press *Start*. Claude Code takes it from there and asks its questions in its own window; the
+project turns into the studio once the first frames are approved. The photo is copied into the new
+project without its location and camera data.
 
 The picture is either the *Video* or *Explore*: go round the scene from any
 side and at any moment, as solid shapes drawn by the browser, or as characters,

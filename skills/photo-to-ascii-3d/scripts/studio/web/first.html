@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="studio-version" content="{{version}}"><meta name="studio-token" content="{{token}}">
+<title>New project – Studio</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body class="first">
+<div id="light" aria-hidden="true"><canvas id="glow" width="24" height="15"></canvas></div>
+<header id="bar">
+  <div id="middle">
+    <h1 class="unseen" id="firsthead"></h1>
+    <div id="projbox"><button id="proj" type="button" aria-expanded="false" aria-controls="projmenu"><span id="projname"></span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.500 8l4.500 4.500L14.500 8"/></svg></button><nav id="projmenu" hidden></nav></div>
+  </div>
+  <div id="history">
+    <button id="help" type="button" class="icon" aria-expanded="false" aria-controls="keys">?</button>
+    <div id="keys" hidden><h2 id="keyshead"></h2><p id="shelfhelp"></p><div id="langrow"><span id="langhead"></span><div id="lang" class="choice" role="radiogroup" aria-labelledby="langhead"></div></div></div>
+  </div>
+</header>
+<div id="away" hidden><h2 id="awayhead"></h2><p id="awaywhy"></p><div class="acts"><button id="awayhere" type="button" class="go"></button><a id="awayall" href="/"></a></div></div>
+<main>
+  <p id="notice" role="alert" hidden></p>
+  <div id="port"><img id="shot" alt=""></div>
+</main>
+<aside>
+  <div id="told" role="log">
+    <section id="wishing" hidden>
+      <h2 id="wishq"></h2><p id="wishtip"></p>
+      <div class="acts" id="ideas"></div>
+      <p id="keeps"></p>
+    </section>
+    <section id="going" hidden>
+      <p id="wished"></p>
+      <ul id="stages"></ul>
+      <p id="where"></p>
+    </section>
+  </div>
+  <div id="wishline" hidden><textarea id="wish" rows="2" maxlength="4000"></textarea><button id="other" type="button" class="link"></button><button id="start" type="button"></button></div>
+</aside>
+<script src="/base.js"></script>
+<script src="/shelf.js"></script>
+<script src="/first.js"></script>
+</body>
+</html>

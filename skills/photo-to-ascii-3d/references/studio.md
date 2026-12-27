@@ -34,6 +34,8 @@ side by side or asks for the list, and the form with one project otherwise.
   `{"project", "id"}`. Request 1 of one project is not request 1 of another: use the
   paths of the event, and copy the commands in `then` as they are.
 - Where this text says `studio.json`, `scene.py` or `out`, it means those of that project.
+- The folder may be empty: the user then starts with a photo on the page, and the first
+  event is `photo` (section 3). Works too before anything was made with this skill.
 - A new subfolder with a `studio.json` shows up on the home page by itself. Write that file last,
   after the test frames. One the studio cannot read is shown as "Cannot be opened", with the reason.
 
@@ -108,6 +110,15 @@ back to this window, except when Claude Code itself needs a permission.
 
 Each event has a `then` line. More than one event can come at once; read all.
 `still_open` lists the requests that wait for you.
+
+**`photo`** (a folder of projects only): the user started a new project on the page. `photo` is an upright copy
+in the new `folder`, `wish` what should happen in the video (may be empty). Make the first version there with
+[../SKILL.md](../SKILL.md), from step 1 on: `scene.py` in `folder`, output in `out`. The gates stay as they are and are
+asked in Claude Code; the page tells the user so. `wish` answers part of gate A, never all of it. The name of the
+folder comes from the file and stays; the user sees the `title` you give in `studio.json`. Write that file
+last, when the test frames are approved: the page of this project turns into the studio at that moment.
+Until then `still_open` lists the project with `"first_version": true`. Run `studio-wait` again at once and
+keep it running: requests about other projects can come meanwhile.
 
 **`save`**: the values are in the code already. Never set them back silently.
 Look at the picture with them and say if something new went wrong because of
