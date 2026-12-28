@@ -5,6 +5,7 @@
 
 The studio looks for new pictures itself: the page shows how the scene grows also when the agent sends nothing.
 """
+import contextlib
 import json
 import re
 import threading
@@ -112,9 +113,22 @@ def drawing(home):
     return {"done": min(len(made), want["of"]), "of": want["of"]}
 
 
-def behind(home):
+@contextlib.contextmanager
+def looking(out):
+    """While run.py studio-look draws, an open studio can tell that by this file."""
+    p = Path(out) / "studio" / "looking.json"
+    session.write_atomic(p, "{}\n")
+    try:
+        yield
+    finally:
+        p.unlink(missing_ok=True)
+
+
+def behind(out):
     """{"kind", "done", "of"} of a run that goes on by itself now, else None: the agent may have ended its turn and wait for it."""
-    out = Path(home) / "out"
+    out = Path(out)
+    if time.time() - _stamp(out / "studio" / "looking.json") / 1e9 < ALIVE:
+        return {"kind": "look", "done": 0, "of": 0}
     for kind, over in (("previz", "scene.mp4"), ("test", "ready")):
         d = out / kind
         want = notes._read(d / "wanted.json")
@@ -167,7 +181,7 @@ def state(home):
     pictures = [{"id": f"m{e['n']}", "kind": e["kind"], "at": e["at"], **({"second": round((e["frame"] - 1) / fps, 2), "run": e["stamp"] // 1_000_000} if "frame" in e else {})} for e in known if not e.get("skip")]
     stages = [(n, s) for n, s in _stages(home)]
     pictures += [{"id": f"s{n}", "kind": "stage", "at": s["at"], "text": s["text"]} for n, s in stages if s.get("picture")]
-    return {"pictures": sorted(pictures, key=lambda p: p["at"]), "stages": [{"text": s["text"], "at": s["at"]} for _, s in stages], "drawing": drawing(home), "clip": _clip_at(home), "behind": behind(home)}
+    return {"pictures": sorted(pictures, key=lambda p: p["at"]), "stages": [{"text": s["text"], "at": s["at"]} for _, s in stages], "drawing": drawing(home), "clip": _clip_at(home), "behind": behind(Path(home) / "out")}
 
 
 def picture(home, name, small):

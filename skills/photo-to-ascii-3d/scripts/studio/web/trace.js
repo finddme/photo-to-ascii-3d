@@ -2,10 +2,12 @@
 /* What the agent says and does while it does it, as the hook tells it (mirror.py): for the chat of the studio, and for the page of a first version */
 const L = ko ? {
   sec: "초", min: "분", thinking: "생각하는 중", didAll: n => `작업 내역 ${n}`,
+  behind: { previz: "뒤에서 움직임 미리보기를 만드는 중", test: "뒤에서 시험 화면을 그리는 중", look: "뒤에서 미리보기를 그리는 중", render: "뒤에서 영상을 만드는 중" }, part: b => `, ${b.of}장 중 ${b.done}장`,
   asks: "Claude Code에서 허락을 기다리고 있어요. 그 창에서 확인해 주세요.", stopped: "에이전트가 답을 보내지 않고 멈췄어요. Claude Code에서 이어서 해 달라고 말해 주세요.",
   doCode: "장면 코드", doList: "조절값 목록", doEdit: f => `${f} 수정`, doRead: f => `${f} 읽기`, doPicture: "이미지 확인", doLook: "미리보기 만들기", doReview: "리뷰 전달", doFind: "코드 검색", doWeb: "웹 검색", doRun: "명령 실행", doHelper: "도우미에게 위임",
 } : {
   sec: "s", min: "m", thinking: "Thinking", didAll: n => `${n} ${n === 1 ? "step" : "steps"}`,
+  behind: { previz: "Making the motion preview in the background", test: "Drawing test frames in the background", look: "Drawing a preview in the background", render: "Making the video in the background" }, part: b => `, ${b.done} of ${b.of}`,
   asks: "Waiting for your permission in Claude Code. Please look there.", stopped: "The agent stopped without an answer. Tell it to continue in Claude Code.",
   doCode: "the scene", doList: "the list of values", doEdit: f => `Change ${f}`, doRead: f => `Read ${f}`, doPicture: "Look at a picture", doLook: "Drawing it", doReview: "Send the review", doFind: "Search the code", doWeb: "Search the web", doRun: "Run a command", doHelper: "Ask a helper",
 };
@@ -15,6 +17,7 @@ const trace = {
     const now = Date.now() / 1000 + trace.ahead, gap = ko ? "" : " ";
     for (const e of document.querySelectorAll("aside [data-since]")) { const s = Math.max(0, Math.round(now - e.dataset.since)); e.textContent = s < 2 ? "" : s < 60 ? s + gap + L.sec : `${Math.floor(s / 60)}${gap}${L.min} ${s % 60}${gap}${L.sec}`; }
   },
+  behind: b => b ? L.behind[b.kind] + (b.of ? L.part(b) : "") : "",      // what goes on by itself, in words
   join(steps) {                                                 // words put together again, a step and its end made one
     const out = [], by = new Map();
     for (const s of steps) {

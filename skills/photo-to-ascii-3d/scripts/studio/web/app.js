@@ -506,7 +506,7 @@ async function poll() {
     note("version", !s.version || s.updated ? T.restart : s.version !== version ? T.reloadPage : "");
     if (!saving && saves === look.saves) {
       if (!state || s.revision !== state.revision || kept(s) !== kept(state)) load(s);      // also when another window, or this one just before it was reloaded, saved
-      job(s.job); if (s.job.state !== "running") $("restyle").hidden = !s.restyle; state.restyle = s.restyle; found.told(s.review); memo.told(s.notes, s.listening); video.told(s.film); record.box(s.first);
+      job(s.job); if (s.job.state !== "running") $("restyle").hidden = !s.restyle; state.restyle = s.restyle; found.told(s.review); const was = talk.behind; talk.behind = trace.behind(s.behind); if (was !== talk.behind) talk.draw(); memo.told(s.notes, s.listening); video.told(s.film); record.box(s.first);
     }
   } catch (e) {
     if (e.code === "not-open") opened = false;                   // the studio was restarted

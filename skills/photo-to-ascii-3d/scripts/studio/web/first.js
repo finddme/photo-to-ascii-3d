@@ -3,7 +3,7 @@
 const F = ko ? {
   name: "새 프로젝트", ask: "영상에서 무슨 일이 일어나면 좋을까요?", tip: "비워 두면 AI가 움직임을 몇 가지 제안해요.", ideas: ["천천히, 조용하게", "날씨가 바뀌게", "불이 하나씩 켜지게"], field: "원하는 장면을 적어 주세요",
   keeps: "사진은 이 컴퓨터에만 저장되고, 위치 정보는 지워요. 장면을 만들 때 Claude Code가 사진을 읽어요.", other: "다른 사진", start: "시작", starting: "시작하는 중…",
-  sent: "사진을 보냈어요", said: "답을 보냈어요", waits: "Claude Code가 받기를 기다리는 중", reading: "사진을 읽고 움직임을 구상하는 중", building: "장면 만들기", changing: "장면 고치기", comparing: "사진과 비교하기", drawing: "첫 화면 그리기", part: d => `${d.of}장 중 ${d.done}장`, opening: "스튜디오를 준비하는 중", behind: { previz: "뒤에서 움직임 미리보기를 만드는 중", test: "뒤에서 첫 화면을 그리는 중" },
+  sent: "사진을 보냈어요", said: "답을 보냈어요", waits: "Claude Code가 받기를 기다리는 중", reading: "사진을 읽고 움직임을 구상하는 중", building: "장면 만들기", changing: "장면 고치기", comparing: "사진과 비교하기", drawing: "첫 화면 그리기", part: d => `${d.of}장 중 ${d.done}장`, opening: "스튜디오를 준비하는 중",
   soFar: { color: "지금까지의 장면", clay: "지금까지의 장면, 색 없이", frame: "시험 화면" }, addField: "만드는 동안 보탤 말을 적어 주세요", earlier: n => `앞선 작업 ${n}개`, way: "고른 움직임, 대략의 길",
   nextPlan: "움직임 고르기", nextFrames: "첫 화면 확인하기", nextStudio: "여기에 스튜디오가 열려요", where: "물어볼 것이 생기면 여기에 나와요. 권한과 설치는 Claude Code에서 물어요.",
   auto: "알아서 정하기", or: "사진에서 눌러도 돼요.", heroField: "사진 속 다른 것이면 적어 주세요", use: "이대로 하기", useNote: "이대로, 적은 내용도 함께", mine: w => `추천: ${w}`, motionField: "계획에 덧붙일 말이나 다른 움직임을 적어 주세요", sendOwn: "다른 움직임으로 보내기", beats: { start: "시작", move: "이동", event: "사건" },
@@ -15,7 +15,7 @@ const F = ko ? {
 } : {
   name: "New project", ask: "What should happen in the video?", tip: "Leave it empty and the AI suggests a few motions.", ideas: ["Slow and quiet", "Weather changes", "Lights come on"], field: "Describe what you want to see",
   keeps: "The photo stays on this computer, without its location data. Claude Code reads it to build the scene.", other: "Other photo", start: "Start", starting: "Starting…",
-  sent: "Photo sent", said: "Answer sent", waits: "Waiting for Claude Code to take it", reading: "Reading the photo and planning motions", building: "Build the scene", changing: "Change the scene", comparing: "Compare with the photo", drawing: "Draw the first frames", part: d => `${d.done} of ${d.of}`, opening: "Getting the studio ready", behind: { previz: "Making the motion preview in the background", test: "Drawing the first frames in the background" },
+  sent: "Photo sent", said: "Answer sent", waits: "Waiting for Claude Code to take it", reading: "Reading the photo and planning motions", building: "Build the scene", changing: "Change the scene", comparing: "Compare with the photo", drawing: "Draw the first frames", part: d => `${d.done} of ${d.of}`, opening: "Getting the studio ready",
   soFar: { color: "The scene so far", clay: "The scene so far, without colors", frame: "Test frame" }, addField: "Add something while it is being made", earlier: n => `${n} earlier ${n === 1 ? "step" : "steps"}`, way: "The motion you chose, roughly",
   nextPlan: "Choose the motion", nextFrames: "Review the first frames", nextStudio: "The studio opens here", where: "Questions show up here. Permissions and setup are asked in Claude Code.",
   auto: "Just decide", or: "Or click it in the photo.", heroField: "Something else in the photo?", use: "Use this plan", useNote: "Use this plan, with your note", mine: w => `My pick: ${w}`, motionField: "Add a note to the plan, or describe another motion", sendOwn: "Send as another motion", beats: { start: "Start", move: "Move", event: "Event" },
@@ -108,7 +108,7 @@ function stages(s) {
   }), li("", build ? F.nextFrames : last.kind === "frames" ? F.nextStudio : F.nextPlan)];
 }
 function doing() {
-  const b = now.making?.behind, behind = b ? F.behind[b.kind] + (b.of ? ", " + F.part(b) : "") : "", said = (now.making?.stages || []).map((x, i) => ({ kind: "text", id: "s" + i, part: 0, at: x.at, text: x.text })), since = asked ? now.record.findLast(r => r.kind !== "wish")?.time || 0 : last.time || 0;
+  const behind = trace.behind(now.making?.behind), said = (now.making?.stages || []).map((x, i) => ({ kind: "text", id: "s" + i, part: 0, at: x.at, text: x.text })), since = asked ? now.record.findLast(r => r.kind !== "wish")?.time || 0 : last.time || 0;
   const mineNow = [...steps, ...said].filter(x => x.at > since - 1).sort((a, b) => a.at - b.at), key = [seq, said.length, asked?.id, now.read, since, now.record.length, behind].join(); if (key === drawn) return trace.tick(); drawn = key;
   const items = trace.join(mineNow), box = $("told"), low = box.scrollHeight - box.scrollTop - box.clientHeight < 60, all = trace.work(items, { key: "f", going: !asked && now.read && items.length > 0, code: "scene.py", empty: "", behind });
   $("before").hidden = !asked || !all.length; $("doing").hidden = !!asked;

@@ -140,7 +140,10 @@ class Studio:
 
     def state(self):
         self.refresh()
-        return {**self.project.state(), "first": ask.record(self.path.parent), "notes": notes.listing(self.project.out), "listening": self.listening(), "review": review.current(self.project.out), "revision": f"{self.boot}/{self.revision}", "error": self.error, "job": self.job.state, **self.site.facts()}
+        now = self.project.state()
+        film_ = now["film"]
+        behind = {"kind": "render", "done": film_["ready"], "of": film_["frames"]} if film_["state"] == "busy" else making.behind(self.project.out)
+        return {**now, "behind": behind, "first": ask.record(self.path.parent), "notes": notes.listing(self.project.out), "listening": self.listening(), "review": review.current(self.project.out), "revision": f"{self.boot}/{self.revision}", "error": self.error, "job": self.job.state, **self.site.facts()}
 
     def listening(self):
         got = [notes.listening(d) for d in (self.project.out, self.home) if d]

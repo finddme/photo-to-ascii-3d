@@ -24,7 +24,7 @@ from PIL import Image, ImageDraw, ImageOps
 from ascii3d import knobs
 from ascii3d.convert import DEFAULT, Converter, load
 from blender import campath
-from studio import film, manifest, merge, notes, patch, session
+from studio import film, making, manifest, merge, notes, patch, session
 from studio.blender import Blender, BlenderError
 
 FOLDERS = ("test/passes", "previz/passes", "passes")    # where run.py leaves passes
@@ -911,7 +911,8 @@ def main():
             notes._open(path, int(n))
             notes.drafts(Path(path).resolve(), notes.folder(manifest.load(path)["out"], int(n)))
             p = Project(Path(path), blender=blender)
-            print(json.dumps(p.glance(int(n), text, [p._frame(int(f)) for f in frames.split(",") if f]), ensure_ascii=False, indent=2))
+            with making.looking(p.out):
+                print(json.dumps(p.glance(int(n), text, [p._frame(int(f)) for f in frames.split(",") if f]), ensure_ascii=False, indent=2))
         except (StudioError, BlenderError, notes.NoteError) as e:
             raise SystemExit(f"studio-look: {e}")
         return

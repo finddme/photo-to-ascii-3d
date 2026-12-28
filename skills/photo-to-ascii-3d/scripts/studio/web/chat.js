@@ -2,7 +2,7 @@
 /* The talk with the agent: what the user asked, and below it what the agent says and does while it does it (trace.js), its pictures, its answer and what can be done with it. Uses memo.js for everything that acts. */
 
 const talk = {
-  steps: [], seq: 0, kept: new Map(), src: new Map(), sys: "",
+  steps: [], seq: 0, kept: new Map(), src: new Map(), sys: "", behind: "",
 
   /* ---- what the agent is doing ---- */
 
@@ -15,7 +15,7 @@ const talk = {
     trace.tick(); setTimeout(talk.poll, memo.all.some(talk.at) || found.data?.busy ? 400 : 2000);
   },
   live: id => trace.join(talk.steps.filter(s => s.note === id)),
-  work: (items, n, going) => trace.work(items, { key: n.id, going, code: state.file, empty: T.status.read, step: s => talk.step(s, n) }),
+  work: (items, n, going) => trace.work(items, { key: n.id, going, code: state.file, empty: T.status.read, behind: talk.behind, step: s => talk.step(s, n) }),
 
   step(s, n) {
     const d = make("div", "shown"); d.append(make("p", "saying", s.text)); if (!s.picture) return d;
@@ -97,7 +97,7 @@ const talk = {
     if (!state) return;
     found.work(); const box = $("wishscroll"), low = box.scrollHeight - box.scrollTop - box.clientHeight < 60, act = document.activeElement, li0 = act?.closest?.("#wishlist li"), f = li0 && act.dataset.f, id0 = li0?.dataset.id, was = $("wishlist").childElementCount;
     const threads = memo.items.map(n => {
-      const seen = talk.steps.findLast(s => s.note === n.id)?.seq, key = JSON.stringify([n, seen, memo.open === n.id && [memo.step, memo.diff, memo.info[memo.key(n)]], memo.trial === n.id, memo.busy, memo.picking, memo.checked.has(n.id), talk.short(n), talk.short(n) && !!memo.info[memo.key(n)]]);
+      const seen = talk.steps.findLast(s => s.note === n.id)?.seq, key = JSON.stringify([n, seen, talk.at(n) && talk.behind, memo.open === n.id && [memo.step, memo.diff, memo.info[memo.key(n)]], memo.trial === n.id, memo.busy, memo.picking, memo.checked.has(n.id), talk.short(n), talk.short(n) && !!memo.info[memo.key(n)]]);
       let k = talk.kept.get(n.id); if (k?.key !== key) { const el = talk.thread(n); el.dataset.id = n.id; k = { key, el }; talk.kept.set(n.id, k); }
       return { at: n.talk.findLast(t => t.who === "me").at, el: k.el };
     });

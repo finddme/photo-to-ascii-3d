@@ -337,7 +337,7 @@ class Converter:
     def spill(self, char, lum, col, c, body):
         """Light spreads into the air: near a bright thing dense letters, farther out fewer and dimmer ones."""
         cfg, size = self.c, self.c["glow_size"]
-        light = c["tone"] * (np.minimum(c["lum"] / cfg["exposure"], 12) * c["cov"] * body)[..., None]
+        light = c["tone"] * (np.minimum(c["lum"] / cfg["exposure"], 120) * c["cov"] * body)[..., None]
         air = np.maximum(sum(w * self.soft(light, size * r) for w, r in ((0.35, 0.25), (0.45, 1), (0.6, 3))), 0)
         top = air.max(-1)
         glow = 0.52 * (1 - np.exp(-cfg["glow"] * top ** 0.7))         # always dimmer than what gives the light, never a white sheet
