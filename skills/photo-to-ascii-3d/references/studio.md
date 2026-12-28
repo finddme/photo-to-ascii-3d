@@ -39,6 +39,8 @@ side by side or asks for the list, and the form with one project otherwise.
 - The user ends the work on a project with *Finish* at the top. It then stands under "Finished" on the
   home page. That is only a mark: no file moves, and a saved value, a new request or a change
   of `scene.py` puts the project back in progress. So do not touch `scene.py` of a finished project unasked.
+- The page deletes the large working files when the user says so (*Finish*, or *Clean up* on the home page). `out/passes` then holds
+  only small files and `tidied.json`; leave them there: they tell the studio that the video still shows the scene. `restyle` is not possible then, a full render is.
 - The folder may be empty: the user then starts with a photo on the page, and the first
   event is `photo` (section 3). Works too before anything was made with this skill.
 - A new subfolder with a `studio.json` shows up on the home page by itself. Write that file last,

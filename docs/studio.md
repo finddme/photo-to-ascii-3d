@@ -15,6 +15,10 @@ page with all of them, says which ones wait for your answer, and lets you go fro
 another at the name on the top left. One is open at a time; a video being made goes on.
 *Finish* moves a project to the finished ones below; its files stay, and changing something brings it back.
 
+A full render leaves many GB of working files. *Finish* offers to delete them, and the page with the projects shows
+how large they are, with *Clean up* beside it. Videos, versions, test frames and requests stay. What goes is what
+the video is made from: changing even the brightness or a color later then needs a full new render.
+
 ## Start with a photo
 
 The page with the projects also starts a new one: drop a photo (an empty folder is fine), say what should happen in the video, and

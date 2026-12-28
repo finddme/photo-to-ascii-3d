@@ -23,7 +23,7 @@
     run.py studio-stage PROJECT "TEXT" [--picture FILE]
                                                       while a first version is being made: a sentence, and a picture, on the page
     run.py studio-ask PROJECT FILE                    a question about a first version (hero, motion, first frames): the page asks it
-    run.py clean DIR                                  delete render passes and frames, test and previz folders (keeps the mp4)
+    run.py clean DIR                                  delete render passes and frames, test and previz folders (keeps the mp4; in a studio project the test frames too)
 
 Environment: --venv DIR (any position) or ASCII3D_VENV, default <skill>/.venv. Blender: ASCII3D_BLENDER,
 else the copy setup downloaded next to the venv, else `blender` on PATH.
@@ -341,9 +341,21 @@ def main():
             fps = json.loads((out / "passes" / "meta.json").read_text())["render"]["fps"]
             tool(venv, "video", [str(out / "frames"), "--out", str(out / f"{scene.stem}.mp4"), "--fps", str(fps)])
             (out / "passes" / "ready").touch()           # an open studio says that the video is there
+            from studio import room
+            room.after_render(out)
     elif cmd == "clean":
         if len(rest) != 1:
             fail("usage: run.py clean DIR")
+        out = Path(rest[0]).resolve()
+        if (out / "studio").is_dir() and (out.parent / "studio.json").is_file():      # the studio still needs the test frames
+            from studio import manifest, room
+            m = manifest.load(out.parent / "studio.json")
+            fails = "something is still being rendered in there" if room.busy(out, out / f"{m['scene'].stem}.mp4") else ""
+            if fails:
+                fail(fails)
+            fresh = scene_stamp(m["code"]).split() == ((out / "passes" / "scene.sha256").read_text().split() if (out / "passes" / "scene.sha256").is_file() else [])
+            print(f"removed {room.tidy(out, out / (m['scene'].stem + '.mp4'), (m['scene'], m['code']), fresh) / 1e9:.1f} GB of render passes and frames; the videos, test frames and studio stay")
+            return
         for d in ("passes", "frames", "test", "previz"):
             if (Path(rest[0]) / d).is_dir():
                 shutil.rmtree(Path(rest[0]) / d)

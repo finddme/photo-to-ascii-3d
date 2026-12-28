@@ -24,7 +24,7 @@ from PIL import Image, ImageDraw, ImageOps
 from ascii3d import knobs
 from ascii3d.convert import DEFAULT, Converter, load
 from blender import campath
-from studio import film, given, making, manifest, merge, notes, patch, review, session
+from studio import film, given, making, manifest, merge, notes, patch, review, room, session
 from studio.blender import Blender, BlenderError
 
 FOLDERS = ("test/passes", "previz/passes", "passes")    # where run.py leaves passes
@@ -944,7 +944,7 @@ class Project:
         """The finished video, when it is whole and shows the scene as it is."""
         mp4, last = self.out / f"{self.m['scene'].stem}.mp4", self.out / FULL / f"{self.render['frames']:04d}.exr"
         try:
-            return mp4 if self._film()["fresh"] and mp4.stat().st_mtime >= last.stat().st_mtime else None
+            return mp4 if self._film()["fresh"] and (not self.has_full() or mp4.stat().st_mtime >= last.stat().st_mtime) else None
         except OSError:
             return None
 
@@ -1030,6 +1030,8 @@ class Project:
         """The finished video. fresh: it shows the scene as it is saved."""
         mp4 = self.m["out"] / f"{self.m['scene'].stem}.mp4"
         got = film.current(self.m["out"], mp4, self.render["frames"])
+        if room.tidied(self.out) and not self.has_full():      # its frames were deleted since
+            return {**got, "fresh": mp4.is_file() and room.shows(self.out, (self.m["scene"], self.m["code"]))}
         return {**got, "fresh": mp4.is_file() and self.has_full() and not self._stale(FULL) and not self._behind()}
 
     def _behind(self):

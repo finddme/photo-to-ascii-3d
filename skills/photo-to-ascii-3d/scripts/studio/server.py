@@ -23,7 +23,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from studio import ask, done, film, first, given, making, manifest, mirror, notes, reel, review, session, shelf, versions
+from studio import ask, done, film, first, given, making, manifest, mirror, notes, reel, review, room, session, shelf, versions
 from studio.blender import BlenderError
 
 WEB = Path(__file__).resolve().parent / "web"
@@ -152,7 +152,7 @@ class Studio:
         film_ = now["film"]
         self._share_film(film_)
         behind = {"kind": "render", "done": film_["ready"], "of": film_["frames"]} if film_["state"] == "busy" else making.behind(self.project.out)
-        return {**now, "behind": behind, "done": done.at(self.project.out, self.project.m["scene"], self.project.m["code"]), "first": ask.record(self.path.parent), "notes": notes.listing(self.project.out), "listening": self.listening(), "review": review.current(self.project.out), "versions": versions.listing(self.project), "revision": f"{self.boot}/{self.revision}", "error": self.error, "job": self.job.state, **self.site.facts()}
+        return {**now, "behind": behind, "room": room.size(self.project.out), "done": done.at(self.project.out, self.project.m["scene"], self.project.m["code"]), "first": ask.record(self.path.parent), "notes": notes.listing(self.project.out), "listening": self.listening(), "review": review.current(self.project.out), "versions": versions.listing(self.project), "revision": f"{self.boot}/{self.revision}", "error": self.error, "job": self.job.state, **self.site.facts()}
 
     def listening(self):
         got = [notes.listening(d) for d in (self.project.out, self.home) if d]
@@ -443,6 +443,8 @@ class Studio:
         if d.get("do") == "reopen":
             done.reopen(out)
         elif d.get("do") == "done":
+            if d.get("tidy") is True and d.get("film") is not True:      # first: when it cannot be done, nothing else has happened either
+                self.tidy()
             if d.get("film") is True:
                 self.film()
             for s in notes.listing(out):
@@ -454,6 +456,21 @@ class Studio:
         else:
             raise notes.NoteError("bad-request", "do")
         return self.state()
+
+    def tidy(self):
+        """Delete the large working files. The project is read again: it may have been showing them."""
+        if self.job.running():
+            raise room.RoomError("room-busy")
+        with self.reloading, self._first():
+            p = self.project
+            freed = room.tidy(p.out, self._mp4(), (p.m["scene"], p.m["code"]), p.state()["film"]["fresh"])
+            self._end_trial()
+            self.seen = (0, 0, 0)
+            self.refresh()
+        return freed
+
+    def _mp4(self):
+        return self.project.out / f"{self.project.m['scene'].stem}.mp4"
 
     def cancel(self, what):
         """The user takes back what a button asked of the agent."""
@@ -628,6 +645,30 @@ class Desk:
 
     def _out(self, name):
         return shelf.out(self.folder, name)
+
+    def tidy(self, name):
+        """Delete the large working files of a project, whether it is the open one or not."""
+        path = shelf.path(self.folder, name)
+        if first.going(path.parent):
+            raise room.RoomError("room-busy")
+        with self.turning:                              # nobody opens it meanwhile
+            if self.studio and name == self.now[0]:
+                return {"freed": self.studio.tidy()}
+            if name in self.jobs and self.jobs[name].running():
+                raise room.RoomError("room-busy")
+            m = manifest.load(path)
+            mp4 = m["out"] / f"{m['scene'].stem}.mp4"
+            if room.busy(m["out"], mp4):
+                raise room.RoomError("room-busy")
+            fresh = False
+            if mp4.is_file():
+                try:
+                    p = self.open_project(path)         # only it can tell whether the video shows the scene
+                    fresh = p.state()["film"]["fresh"]
+                    p.close()
+                except Exception as e:                  # it does not open: the video then counts as an older one
+                    print(f"studio: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+            return {"freed": room.tidy(m["out"], mp4, (m["scene"], m["code"]), fresh)}
 
     def talk(self, name):
         """What the agent said and did in a project, also while another one is open."""
@@ -823,6 +864,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._answer(lambda: making.picture(shelf.path(self.desk.folder, d.get("project")).parent, d.get("id"), bool(d.get("small"))) if self.desk.folder else None)
         if path == "/api/clip":
             return self._answer(lambda: making.clip_data(shelf.path(self.desk.folder, d.get("project")).parent, d.get("ask")) if self.desk.folder else None)
+        if path == "/api/tidy":
+            return self._answer(lambda: self.desk.tidy(d.get("project")) if self.desk.folder else None)
         if path == "/api/cover":
             return self._answer(lambda: shelf.cover(self.desk.folder, d.get("project")) if self.desk.folder else None)
         try:

@@ -59,7 +59,7 @@ it.
 | 6 | Verify | `run.py check`, `run.py test`, gate B | `compare.png` (photo, render, blend), `clay.png` (the same still in grey: form only); `sheet.png` (ASCII) and `color.png` (Blender's color) of about eight frames |
 | 6b | Previz (optional) | `run.py previz`, gate P | `out/previz/<scene>.mp4`: every 4th frame with few samples, same length as the final video |
 | 7 | Render | `run.py render` | `out/<scene>.mp4` |
-| | Clean | `run.py clean out` | deletes passes, frames, test and previz, keeps the mp4 |
+| | Clean | `run.py clean out` | deletes passes, frames, test and previz, keeps the mp4 (in a studio project the test frames too) |
 
 `run.py render` runs this chain:
 
@@ -191,7 +191,7 @@ docker run --rm -u "$(id -u):$(id -g)" -v <repo>:/skill -v "$PWD":/work -w /work
 | `studio-review studio.json FILE` | for Claude: shows what it found after a save, with suggestions you can try |
 | `studio-reply studio.json ID "TEXT"` | for Claude: answers a request; the page shows before and after |
 | `restyle SCENE.py --out DIR` | the mp4 again from the last full render's passes after converter values changed (no Blender) |
-| `clean DIR` | delete passes, frames, `test/` and `previz/` |
+| `clean DIR` | delete passes, frames, `test/` and `previz/`; in a studio project the test frames stay |
 
 ## The studio
 

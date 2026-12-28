@@ -924,3 +924,16 @@ body.away :is(#done, #ender) { visibility: hidden; }
 #over[hidden], .group[hidden] { display: none; }
 .group { margin: 0 0 16px; font-size: 15px; font-weight: 600; color: var(--soft); }
 #donehead { margin-top: 48px; }
+
+/* ---- the large working files ---- */
+#endroom { display: flex; gap: 10px; align-items: start; padding: 11px 12px; border-radius: 12px; background: var(--card); box-shadow: inset 0 1px 0 rgb(255 255 255 / .09); cursor: pointer; }
+#endroom[hidden] { display: none; }
+#endroom input { flex: none; width: 16px; height: 16px; margin: 1px 0 0; accent-color: #e9e9ec; }
+#endroom span { display: grid; gap: 3px; color: var(--soft); word-break: keep-all; }
+#endroom b { color: var(--text); font-weight: 600; }
+.piece { display: grid; gap: 7px; align-content: start; justify-items: stretch; width: min-content; }
+.room { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 10px; width: 0; min-width: 100%; color: var(--soft); font-size: 13px; }
+.room .link { min-height: 28px; padding: 0 2px; background: none; color: var(--soft); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+.room .link:hover { color: var(--text); }
+.room.sure { display: grid; gap: 7px; padding: 12px 13px 13px; border-radius: 12px; background: var(--card); box-shadow: inset 0 1px 0 rgb(255 255 255 / .09); word-break: keep-all; }
+.room.sure b { color: var(--text); font-weight: 600; }

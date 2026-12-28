@@ -5,6 +5,8 @@ const SAY = ko ? {
   untitled: "새 프로젝트", asks: { hero: "주인공을 골라 주세요", motion: "움직임을 골라 주세요", frames: "첫 화면을 확인해 주세요" }, sent: "Claude Code를 기다리는 중", started: "첫 버전 만드는 중", create: "사진으로 새로 만들기", choose: "사진 고르기", reading: "사진을 읽는 중…",
   "photo-bad": "사진으로 읽을 수 없는 파일이에요. JPEG, PNG, WebP를 쓸 수 있어요.", "photo-large": "사진이 너무 커요. 40MB까지 쓸 수 있어요.", "photo-small": "사진이 너무 작아요. 짧은 쪽이 200픽셀은 되어야 해요.", unsent: "사진을 넣지 못했어요. 스튜디오가 열려 있는지 확인해 주세요.",
   empty: "아직 테스트 화면이 없음", broken: "열 수 없음", today: "오늘", open: "지금 열려 있음", all: "모든 프로젝트", menu: "프로젝트 바꾸기", opening: "프로젝트를 여는 중…",
+  room: b => `작업 파일 ${shelf.bytes(b)}`, tidy: "정리", tidySure: b => `작업 파일 ${shelf.bytes(b)}를 지울까요?`, tidyWhat: "영상, 버전, 요청 기록은 남아요. 나중에 밝기나 색만 바꿔도 영상을 처음부터 다시 만들어야 해요.", tidyGo: "지우기", tidyNo: "취소", tidying: "지우는 중…",
+  "room-busy": "지금 만들고 있는 것이 있어서 지울 수 없어요. 끝나면 다시 해 주세요.", "room-stuck": "일부 파일을 지우지 못했어요. 폴더에서 확인해 주세요.",
   elsewhere: t => `다른 창에서 “${t}”을(를) 열었어요`, elsewhereWhy: "프로젝트는 한 번에 하나만 열 수 있어요. 이 창에서 저장하지 않은 값은 남아 있어요.", here: "여기서 열기",
   failed: "이 프로젝트를 열 수 없어요", fix: t => `${t}\nClaude Code에 고쳐 달라고 하세요. 고치면 여기에 바로 열려요.`, "no-passes": "아직 테스트 화면이 없어요. 생기면 여기에 바로 열려요.", "no-project": "이 폴더에 그 이름의 프로젝트가 없어요.",
 } : {
@@ -12,12 +14,16 @@ const SAY = ko ? {
   untitled: "New project", asks: { hero: "Choose the subject", motion: "Choose the motion", frames: "Review the first frames" }, sent: "Waiting for Claude Code", started: "Making the first version", create: "New from a photo", choose: "Choose photo", reading: "Reading the photo…",
   "photo-bad": "This file cannot be read as a photo. JPEG, PNG and WebP work.", "photo-large": "This photo is too large. Up to 40 MB works.", "photo-small": "This photo is too small. The shorter side needs 200 pixels.", unsent: "The photo could not be added. Check that the studio is still open.",
   empty: "No test frames yet", broken: "Cannot be opened", today: "today", open: "Open now", all: "All projects", menu: "Switch project", opening: "Opening the project…",
+  room: b => `Working files ${shelf.bytes(b)}`, tidy: "Clean up", tidySure: b => `Delete ${shelf.bytes(b)} of working files?`, tidyWhat: "Videos, versions and requests stay. Changing even the brightness or a color later then needs a full new render.", tidyGo: "Delete", tidyNo: "Cancel", tidying: "Deleting…",
+  "room-busy": "Something is still being made here. Try again when it is done.", "room-stuck": "Some files could not be deleted. Check the folder.",
   elsewhere: t => `“${t}” was opened in another window`, elsewhereWhy: "Only one project can be open at a time. Unsaved values on this page are kept.", here: "Open here",
   failed: "This project cannot be opened", fix: t => `${t}\nAsk Claude Code to fix it. The project opens here as soon as it can.`, "no-passes": "There are no test frames yet. The project opens here as soon as there are.", "no-project": "There is no project of that name in this folder.",
 };
 
 const shelf = {
   listed: "", pictures: {},                                                // name -> { key, url }
+  much: 100e6,                                                   // less than that is not worth a question
+  bytes: b => b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : Math.round(b / 1e6) + " MB",
   href: p => "/p/" + encodeURIComponent(p.name) + "/",
   day(at) {
     const d = new Date(at * 1000), now = new Date();

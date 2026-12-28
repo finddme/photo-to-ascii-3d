@@ -9,7 +9,7 @@ const project = decodeURIComponent(location.pathname.match(/^\/p\/([^/]+)/)?.[1]
 /* ---- talking to the server ---- */
 
 let token = document.querySelector('meta[name="studio-token"]').content;
-const KEEP = ["/api/save", "/api/note", "/api/more", "/api/verdict", "/api/restyle", "/api/film", "/api/done", "/api/answer", "/api/wish", "/api/versions"];      // these change something: they go through even when the page is reloaded right after
+const KEEP = ["/api/save", "/api/note", "/api/more", "/api/verdict", "/api/restyle", "/api/film", "/api/done", "/api/tidy", "/api/answer", "/api/wish", "/api/versions"];      // these change something: they go through even when the page is reloaded right after
 async function api(path, body, retry = true) {
   const keep = KEEP.includes(path);
   return ask(path, body, retry, keep);

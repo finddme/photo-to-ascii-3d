@@ -125,7 +125,8 @@ frames). Ask: go, or what to change. Changes to motion or timing go back to
 step 5 and a new previz if the change is large; then the full render.
 
 **Cleanup (step 7).** The render passes are several GB. Ask whether to
-delete them once the user has seen the video.
+delete them once the user has seen the video. With the studio open, do not
+ask: the page offers it (*Finish*, or *Clean up* on the page with all projects).
 
 ## 1. Read the photo
 
@@ -320,7 +321,7 @@ Writes `out/scene.mp4`. Run it in the background; it takes many minutes.
 - The render is finished when its process exits, not when the mp4 appears:
   an older or parallel run may have written it.
 `run.py clean out` deletes the passes, frames, `test/` and `previz/` after
-the user agrees.
+the user agrees. In a studio project `test/` stays: the studio needs it.
 
 Report: the video path, what you checked and how (still frames), what you did
 not check, the assumptions, and the cleanup question.

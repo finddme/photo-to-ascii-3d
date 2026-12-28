@@ -1,4 +1,4 @@
-"""The user is done with a project, for now: a mark in the log, nothing else. No file is moved or deleted.
+"""The user is done with a project, for now: a mark in the log, nothing else. (Deleting the working files with it is room.py.)
 The mark counts until the project is worked on again: a change or a new request takes it away by itself."""
 from pathlib import Path
 

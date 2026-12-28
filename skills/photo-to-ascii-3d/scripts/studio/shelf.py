@@ -8,7 +8,7 @@ import threading
 import time
 from pathlib import Path
 
-from studio import ask, done, film, first, manifest, notes, session
+from studio import ask, done, film, first, manifest, notes, room, session
 
 PLACES = ("frames", "test/frames", "previz/frames")     # where run.py puts finished ASCII pictures
 CHANGES = ("save", "applied", "undone", "version")
@@ -130,7 +130,7 @@ def entry(folder, name, making=False):
     size = cover and _size(cover)
     finished = done.at(out, m["scene"], m["code"])
     at = max(map(_time, (p, m["scene"], m["code"], out / f"{m['scene'].stem}.mp4", out / "studio" / "session.json", out / "studio" / "review.json", out / "test" / "ready")))
-    return {"name": name, "title": m["title"], "status": _status(m, making, finished), "done": finished, "at": at,
+    return {"name": name, "title": m["title"], "status": _status(m, making, finished), "done": finished, "at": at, "room": room.size(out),
             "cover": f"{cover.relative_to(p.parent.resolve())}@{_time(cover)}" if size else None, "size": size}
 
 

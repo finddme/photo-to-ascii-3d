@@ -9,16 +9,29 @@ const H = ko ? {
   first: "Turn a photo into an ASCII video", more: "New from a photo", how: "Drop it anywhere on this page", firstHow: "Drop a photo here. The scene is rebuilt in 3D, so the camera can move through it.", works: "Works with one photo of a place or a thing.",
   offline: "The studio does not answer. If it was closed, ask Claude Code to open it again.", restart: "The studio was updated. Ask Claude Code to start it again.",
 };
-let seen = "", wrong = "", net = "";
+let seen = "", wrong = "", net = "", data = null, sure = "", tidying = "";      // sure: the project whose [Clean up] was pressed
 function tell() { const text = net || wrong; $("notice").hidden = !text; $("notice").textContent = text; }
 
 function work(p) {
   const a = make("a", "work"), img = make("img"), t = make("p"), blank = make("div", "blank", p.status.why);
-  a.href = shelf.href(p); a.title = p.name;
+  const box = make("div", "piece"); a.href = shelf.href(p); a.title = p.name;
   if (p.size) { img.alt = ""; img.width = Math.round(278 * p.size[0] / p.size[1]); img.height = 278; shelf.picture(p).then(u => { if (u) img.src = u; }); }
-  t.append(...shelf.about(p)); a.append(p.size ? img : blank, t);
-  return a;
+  t.append(...shelf.about(p)); a.append(p.size ? img : blank, t); box.append(a); if (p.room >= shelf.much && p.status.kind !== "making") box.append(room(p));
+  return box;
 }
+
+function room(p) {                                              // the large files of a project, and the button that deletes them, asked twice
+  const box = make("div", "room"), press = (text, cls, does) => { const b = make("button", cls, text); b.type = "button"; b.dataset.room = p.name; b.disabled = !!tidying; b.addEventListener("click", does); return b; }, back = () => document.querySelector(`[data-room="${CSS.escape(p.name)}"]`)?.focus();
+  if (sure !== p.name) { const b = press(SAY.tidy, "link", () => { sure = p.name; draw(); back(); }); b.setAttribute("aria-label", `${SAY.tidy}: ${shelf.title(p)}`); box.append(make("span", "", SAY.room(p.room)), b); return box; }
+  const acts = make("div", "acts"); box.classList.add("sure"); box.addEventListener("keydown", e => { if (e.key === "Escape" && !tidying) { sure = ""; draw(); back(); } });
+  acts.append(press(tidying ? SAY.tidying : SAY.tidyGo, "go", () => tidy(p)), press(SAY.tidyNo, "", () => { sure = ""; draw(); back(); })); box.append(make("b", "", SAY.tidySure(p.room)), make("span", "", SAY.tidyWhat), acts); return box;
+}
+async function tidy(p) {
+  tidying = p.name; wrong = ""; draw();
+  try { await api("/api/tidy", { project: p.name }); const d = await api("/api/projects"); data = d; } catch (e) { wrong = SAY[e.code] || H.offline; }
+  tidying = sure = ""; tell(); draw();
+}
+const draw = () => { seen = ""; show(data); };
 
 async function light(p) {                                       // the room takes the colours of the first picture
   const u = p && await shelf.picture(p); if (!u) return;
@@ -26,7 +39,7 @@ async function light(p) {                                       // the room take
 }
 
 function show(d) {
-  const now = JSON.stringify([d.folder, d.projects]); if (now === seen) return; seen = now;
+  data = d; const now = JSON.stringify([d.folder, d.projects]); if (now === seen) return; seen = now;
   const at = document.activeElement?.closest?.(".work")?.getAttribute("href"), none = !d.projects.length;
   document.body.classList.toggle("none", none);
   $("shelffolder").textContent = d.folder; $("shelfhelp").textContent = H.about(d.folder); $("newhead").textContent = none ? H.first : H.more; $("newtext").textContent = none ? H.firstHow : H.how; $("newnote").hidden = !none;
