@@ -1,10 +1,11 @@
 "use strict";
 /* The motion as pictures, played where the still pictures stand: the video as characters, and in a comparison both sides
-   at the same moment, as characters or as solid shapes. The pictures are drawn while it plays: a few moments all over the
-   video first, then the ones between, so it starts soon and gets smoother. The server keeps those with characters. */
+   at the same moment, as characters or as solid shapes. The pictures are drawn while it plays: a few moments from where
+   one looks first, and that stretch plays again and again while it grows to the whole video; then the ones between, so it
+   starts soon and gets smoother. The server keeps those with characters. */
 
 const reel = {
-  on: false, playing: false, mode: "ascii", tracks: [], what: "", at: 1, ready: [], run: 0, resting: false, once: false, first: 1, last: 1, kept: new Map(), told: "",
+  on: false, playing: false, mode: "ascii", tracks: [], what: "", at: 1, ready: [], run: 0, resting: false, once: false, first: 1, last: 1, kept: new Map(), told: "", from: 1, have: new Set(),
 
   /* ---- what is to be played ---- */
 
@@ -26,15 +27,18 @@ const reel = {
     for (const [key, t] of reel.kept) { if (reel.kept.size <= 6) break; if (!reel.tracks.includes(t)) { reel.kept.delete(key); for (const i of [...t.frames.values(), ...t.sharp.values()]) URL.revokeObjectURL(i.src); t.space?.gl.getExtension("WEBGL_lose_context")?.loseContext(); } }
     reel.on = true; reel.count(); if (look.on) { $("sharp").hidden = true; look.turn++; clearTimeout(look.soon); coming(false); }
   },
-  count() { reel.ready = [...reel.tracks[0].frames.keys()].filter(f => reel.tracks.every(t => t.frames.has(f))).sort((a, b) => a - b); },      // only moments that every side has
+  count() { reel.ready = [...reel.tracks[0].frames.keys()].filter(f => reel.tracks.every(t => t.frames.has(f))).sort((a, b) => a - b); reel.have = new Set(reel.ready); },      // only moments that every side has
 
   /* ---- getting the pictures ---- */
 
   async picture(blob) { const i = new Image(); i.src = URL.createObjectURL(blob); await i.decode().catch(() => {}); return i; },
-  async get(t, f, fine) {
+  get(t, f, fine, ahead) {                                      // each is asked for once, also when two want it at the same time
+    const key = f + (fine ? "f" : ""); t.asked ??= new Map(); if (!t.asked.has(key)) t.asked.set(key, reel.fetch(t, f, fine, ahead).finally(() => t.asked.delete(key))); return t.asked.get(key);
+  },
+  async fetch(t, f, fine, ahead) {
     const at = fine ? t.sharp : t.frames; if (at.has(f)) return; const end = t.src.values && f > state.frames ? state.frames : f;      // the scene as it is ends there: it stands still while the longer one goes on
-    if (end !== f) { await reel.get(t, end, fine); if (at.has(end)) at.set(f, at.get(end)); return; }
-    const blob = t.solid ? await reel.solid(t, f) : await api("/api/motion", { ...t.src, view: t.view, frame: f, fine }); if (blob) at.set(f, await reel.picture(blob));
+    if (end !== f) { await reel.get(t, end, fine, ahead); if (at.has(end)) at.set(f, at.get(end)); return; }
+    const blob = t.solid ? await reel.solid(t, f) : await api("/api/motion", { ...t.src, view: t.view, frame: f, fine, ahead }); if (blob) at.set(f, await reel.picture(blob));
   },
   async solid(t, f) {                                           // drawn here, on a canvas of its own. Often both sides have the same shapes: then the first one's are asked about, and used
     const one = reel.tracks[0], twin = t !== one && !t.apart && one.seen?.f === f && one.space.head.shapes === one.seen.shapes; let s = twin ? one.space : t.space ??= new Space(document.createElement("canvas")); if (!s.ready) throw Object.assign(new Error(), { code: "no-gl" });
@@ -50,34 +54,44 @@ const reel = {
   alike() {                                                     // in 3D two versions can look the same though their characters do not
     const [a, b] = reel.tracks.map(t => t.seen); return !!a && !!b && a.f === b.f && a.look === b.look;
   },
+  step: () => Math.max(1, Math.round(state.fps / 8)) * 4,       // frames between the moments of the first round
   order() {                                                     // coarse all over, then what lies between; each round starts where one looks
-    const end = Math.max(1, Math.round(state.fps / 8)), out = [], seen = new Set();
+    const end = reel.step() / 4, out = [], seen = new Set();
     for (const step of [end * 4, end * 2, end]) { const all = []; for (let f = reel.first; f <= reel.last; f += step) all.push(f); const i = Math.max(0, all.findIndex(f => f >= reel.at)); for (const f of [...all.slice(i), ...all.slice(0, i)]) if (!seen.has(f)) { seen.add(f); out.push(f); } if (step === end * 4) out.coarse = out.length; }
     return out;
   },
   async fill(run) {
-    const all = reel.order(), coarse = all.coarse; let done = all.filter(f => reel.ready.includes(f)).length, warm = done >= coarse; if (warm) reel.roll(run);
-    for (const [i, f] of all.entries()) {
-      if (!reel.ready.includes(f)) {
-        work("reel", warm ? T.reelMore(done, all.length) : T.reelFirst(Math.min(done, coarse), coarse));
-        for (const t of reel.tracks) for (let n = 0; !t.frames.has(f); n++) { try { await reel.get(t, f); } catch (e) { if (run !== reel.run) return; if (e.code !== "interrupted" || n > 20) { note("draw", e.code === "no-gl" ? T.noGL : say(e)); return reel.pause(); } await new Promise(r => setTimeout(r, 400)); } if (run !== reel.run) return; }
-        done++; reel.count(); if (!warm) reel.show(f);          // until there is enough to play, each picture as it comes
+    const all = reel.order(), coarse = all.slice(0, all.coarse), lead = reel.once ? coarse : coarse.slice(0, 16), count = l => l.filter(f => reel.have.has(f)).length; let warm = false;
+    const tell = () => {
+      if (!warm && count(lead) === lead.length) { warm = true; reel.from = all[0]; if (!reel.have.has(reel.slot(reel.at)) || lead.fresh) reel.at = reel.from; reel.roll(run); }
+      const n = count(coarse), m = count(all); work("reel", m === all.length ? "" : !warm ? T.reelFirst(count(lead), lead.length) : n < coarse.length ? T.reelPart(n, coarse.length) : T.reelMore(m, all.length));
+    };
+    lead.fresh = count(lead) < lead.length; tell();
+    const left = all.filter(f => !reel.have.has(f)).flatMap(f => reel.tracks.map(t => [f, t]));
+    const lane = async () => {
+      while (left.length) {
+        const [f, t] = left.shift();
+        for (let n = 0; !t.frames.has(f); n++) { try { await reel.get(t, f, false, true); } catch (e) { if (run !== reel.run) return; if (e.code !== "interrupted" || n > 20) { note("draw", e.code === "no-gl" ? T.noGL : say(e)); return reel.pause(); } await new Promise(r => setTimeout(r, 400)); } if (run !== reel.run) return; }
+        if (!reel.tracks.every(t => t.frames.has(f))) continue;
+        reel.count(); if (!warm) reel.show(f);                  // until there is enough to play, each picture as it comes
         if (reel.tracks[0].solid && reel.tracks.length > 1 && reel.told !== reel.what + versus && reel.alike()) { reel.told = reel.what + versus; hint(T.reelAlike, 9000); }
+        tell();
       }
-      if (!warm && i + 1 >= coarse) { warm = true; reel.roll(run); }
-    }
-    work("reel", "");
+    };
+    await Promise.all(Array.from({ length: reel.tracks[0].solid ? 1 : 3 }, lane));      // the studio turns one picture into characters while Blender draws the next. Solid ones are drawn here, one after the other
   },
 
   /* ---- playing ---- */
 
   /* decoding: both sides must change in the same paint, or one shows the moment before the other */
   show(f) { reel.at = f; for (const t of reel.tracks) { const i = t.sharp.get(f) || t.frames.get(f); if (i) for (const e of t.put()) { e.decoding = "sync"; if (e.src !== i.src) e.src = i.src; e.classList.remove("late"); } } if (reel.what[0] === "r") { $("wastag").textContent = `${T.wasTag} ${seconds(Math.min(f, state.frames))}`; $("istag").textContent = `${T.isTag} ${seconds(f)}`; } if (look.on) { $("ascii").classList.add("on"); place(); } clock(f); },
+  slot: f => reel.first + Math.floor((f - reel.first) / reel.step()) * reel.step(),
   roll(run) {                                                   // in real time, with the moments there are
     let from = reel.at >= reel.last || reel.once ? reel.first : reel.at, t0 = performance.now(), seen = 0;
     const tick = now => {
       if (run !== reel.run) return; let f = from + (now - t0) / 1000 * state.fps;
       if (f > reel.last + 1) { if (reel.once) { reel.show(reel.ready.at(-1)); return reel.pause(); } f = from = reel.first; t0 = now; }
+      if (!reel.have.has(reel.slot(Math.min(f, reel.last)))) { f = from = reel.from; t0 = now; }      // not drawn yet: again from the start of what is there
       const at = reel.ready.findLast(x => x <= f) ?? reel.ready[0]; if (at && at !== seen) reel.show(seen = at); else { clock(Math.min(reel.last, Math.floor(f))); }
       requestAnimationFrame(tick);
     };

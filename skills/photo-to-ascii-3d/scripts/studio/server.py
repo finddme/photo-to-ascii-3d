@@ -24,6 +24,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 from studio import ask, film, first, given, making, manifest, mirror, notes, reel, review, session, shelf, versions
+from studio.blender import BlenderError
 
 WEB = Path(__file__).resolve().parent / "web"
 PAGE, HOME, FIRST = ("index.html", "text/html"), ("home.html", "text/html"), ("first.html", "text/html")
@@ -91,6 +92,7 @@ class Studio:
         self.open_project, self.path, self.run, self.home = open_project, Path(path).resolve(), run, home
         self.reloading, self.drawing, self.ticket_lock = threading.RLock(), threading.RLock(), threading.Lock()      # taken in this order
         self.tickets, self.revision, self.error = {}, 1, None
+        self.behind, self.eager, self.eager_lock = threading.Lock(), 0, threading.Lock()      # how many wait to draw something that is wanted right now
         self.comparing, self.comparing_lock = None, threading.Lock()      # the comparison being drawn: {"ahead": nobody looks at it yet, "stop"}
         self.trial, self.trial_of = None, None          # the draft being looked at
         self.seen = None
@@ -177,14 +179,42 @@ class Studio:
     def _first(self, ahead_only=False):
         """Draw now. A comparison that is being drawn (`ahead_only`: one that nobody looks at yet) gives way instead of
         being waited for: that can take half a minute."""
-        while not self.drawing.acquire(timeout=.1):
-            with self.comparing_lock:
-                c = self.comparing
-                if c and (c["ahead"] or not ahead_only):
-                    c["stop"] = True
-                    for p in (self.trial,) if ahead_only else (self.trial, self.project):      # the project's own Blender is wanted next: let it finish
-                        if p and getattr(p, "blender", None) and not (ahead_only and getattr(p, "lent", None)):
-                            p.blender.stop()
+        with self._eager():
+            while not self.drawing.acquire(timeout=.1):
+                with self.comparing_lock:
+                    c = self.comparing
+                    if c and (c["ahead"] or not ahead_only):
+                        c["stop"] = True
+                        for p in (self.trial,) if ahead_only else (self.trial, self.project):      # the project's own Blender is wanted next: let it finish
+                            if p and getattr(p, "blender", None) and not (ahead_only and getattr(p, "lent", None)):
+                                p.blender.stop()
+        try:
+            self._here()
+            yield
+        finally:
+            self.drawing.release()
+
+    @contextlib.contextmanager
+    def _eager(self):
+        with self.eager_lock:
+            self.eager += 1
+        try:
+            yield
+        finally:
+            with self.eager_lock:
+                self.eager -= 1
+
+    @contextlib.contextmanager
+    def _playing(self, ahead):
+        """Draw a picture of the motion. The page asks for several at once while it plays (`ahead`): only one of them
+        waits for Blender at a time, and lets whatever else is wanted go first."""
+        if not ahead:
+            with self._eager():
+                self.drawing.acquire()
+        else:
+            with self.behind:
+                while self.eager or not self.drawing.acquire(timeout=.1):
+                    time.sleep(.01)
         try:
             self._here()
             yield
@@ -330,9 +360,15 @@ class Studio:
         # 3: the way they are drawn. Count it up when that changes, or old pictures play among the new
         place = reel.place(p.out, [4, what, values, view, fine, versions.signed(p) if d.get("draft") is not None else ""], frame)
         if not place.is_file():
-            with self.drawing:
-                self._here()
-                reel.keep(p.out, place, self._meant(d).motion(values, frame, view, fine))
+            with self._playing(bool(d.get("ahead"))):
+                rest = None if place.is_file() else self._meant(d).motion(values, frame, view, fine)
+            if rest:
+                try:
+                    data = rest()                       # the characters, while Blender draws the next one
+                except BlenderError:                    # another scene was opened meanwhile, and this one still had a question
+                    with self._playing(False):
+                        data = self._meant(d).motion(values, frame, view, fine)()
+                reel.keep(p.out, place, data)
         return place.read_bytes(), "image/jpeg"
 
     def poses(self, d):

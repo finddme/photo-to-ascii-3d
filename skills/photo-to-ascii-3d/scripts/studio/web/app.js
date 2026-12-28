@@ -12,7 +12,7 @@ const KO = {
   blender: "Blender가 멈췄어요: ", slow: "장면을 다시 만들어 보여 줘요. 몇 초 걸려요.", building: "Blender가 장면을 다시 만드는 중이에요…",
   zoomHint: "휠로 확대", tune: "조절", around: "자유 시점", solid: "입체", opening: "Blender로 장면을 여는 중이에요…", retry: "다시 시도", noGL: "이 브라우저에서는 3D를 그릴 수 없어요. 하드웨어 가속을 켜 주세요.",
  
-  reelFirst: (a, b) => `움직임을 그리는 중… ${a}/${b}`, reelMore: (a, b) => `재생하면서 더 부드럽게 채우는 중… ${a}/${b}`, reelAlike: "두 장면은 3D 모양이 같아요. 밝기나 색 같은 차이는 ASCII에서 보여요.",
+  reelFirst: (a, b) => `움직임을 그리는 중… ${a}/${b}`, reelPart: (a, b) => `그린 곳까지 반복 재생하며 이어서 그리는 중… ${a}/${b}`, reelMore: (a, b) => `재생하면서 더 부드럽게 채우는 중… ${a}/${b}`, reelAlike: "두 장면은 3D 모양이 같아요. 밝기나 색 같은 차이는 ASCII에서 보여요.",
   verLead: "마음에 드는 상태에 이름을 붙여 저장하세요. 나중에 열어서 이어 고치거나 지금 장면과 비교할 수 있어요.", verName: "이름 (예: 차분한 버전)", verSave: "현재 상태 저장", verFirst: "첫 버전", verNo: n => `버전 ${n}`, verHere: "현재",
   verNotes: s => `요청 ${s} 반영`, verOpen: "열기", verOpening: "여는 중…", verOpenYes: "버리고 열기", verCompare: "비교", verCompareEnd: "비교 끄기", verRename: "이름 변경", verKeep: "이 시점을 버전으로 저장", verFilm: "영상 받기", verDrawing: "그리는 중… 처음 한 번은 조금 걸려요",
   verDirty: "저장하지 않은 조절 값이 있어요. 지금 저장하면 함께 들어가요.", verSame: s => `지금 장면: ${s}`, verSince: s => `‘${s}’에서 이어 고친 상태예요. 아직 버전으로 저장하지 않았어요.`, verNever: "지금 장면은 아직 버전으로 저장하지 않았어요.", verLose: "저장하지 않은 조절 값이 있어요. 열면 그 값은 사라져요.",
@@ -75,7 +75,7 @@ const EN = {
   blender: "Blender stopped: ", slow: "Rebuilds the scene, which takes a few seconds.", building: "Rebuilding the scene in Blender…",
   zoomHint: "Wheel to zoom", tune: "Tune", around: "Free view", solid: "Solid", opening: "Opening the scene in Blender…", retry: "Try again", noGL: "This browser cannot draw 3D. Turn on hardware acceleration.",
  
-  reelFirst: (a, b) => `Drawing the motion… ${a}/${b}`, reelMore: (a, b) => `Playing, and getting smoother… ${a}/${b}`, reelAlike: "In 3D the two look the same. Differences in light and colour show as ASCII.",
+  reelFirst: (a, b) => `Drawing the motion… ${a}/${b}`, reelPart: (a, b) => `Playing what is drawn while the rest follows… ${a}/${b}`, reelMore: (a, b) => `Playing, and getting smoother… ${a}/${b}`, reelAlike: "In 3D the two look the same. Differences in light and colour show as ASCII.",
   verLead: "Save a state you like under a name. Later you can open it and go on from there, or compare it with the scene as it is now.", verName: "Name (e.g. The calm one)", verSave: "Save this state", verFirst: "First version", verNo: n => `Version ${n}`, verHere: "Current",
   verNotes: s => `With request ${s}`, verOpen: "Open", verOpening: "Opening…", verOpenYes: "Discard and open", verCompare: "Compare", verCompareEnd: "Stop", verRename: "Rename", verKeep: "Save this point as a version", verFilm: "Download video", verDrawing: "drawing… the first time takes a little",
   verDirty: "Some values are not saved yet. Saving now includes them.", verSame: s => `The scene now: ${s}`, verSince: s => `Changed since “${s}”. Not saved as a version yet.`, verNever: "The scene is not saved as a version yet.", verLose: "Some values are not saved. Opening this discards them.",

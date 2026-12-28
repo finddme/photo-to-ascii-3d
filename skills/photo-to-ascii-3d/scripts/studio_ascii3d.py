@@ -459,7 +459,12 @@ class Project:
         return self._jpeg(Image.fromarray(got["image"]), got["info"])
 
     def _draw(self, values, frame, view):
-        """The scene from any camera, as characters. view: {"own": true} is the original camera, otherwise
+        with self.lock:
+            return self._drawn(values, frame, view)()
+
+    def _drawn(self, values, frame, view):
+        """The scene from any camera, as characters. Blender's part is done now, the characters by the function that this
+        returns: it needs no lock, so that Blender can go on with the next picture meanwhile. view: {"own": true} is the original camera, otherwise
         {"eye": [x, y, z], "quat": [w, x, y, z], "tan": tangent of half the height, "cols", "rows"}; plus "fine",
         "hide": [groups], "cut": [object numbers, walls in the way], "empty": show where nothing was built."""
         with self.lock:
@@ -503,12 +508,15 @@ class Project:
             if "lines" in render and "lines" not in per[f]:
                 del render["lines"]
                 off.append("lines")
+
+        def characters():
             cv = Converter(render)
             char, lum, col, depth = cv.frame(f, px, per)
             img, void = cv.finish(cv.paint(char, lum, col)), np.isinf(depth)
             if v.get("empty") and not own:
                 img = np.maximum(img, (np.repeat(np.repeat(void, cv.ch, 0), cv.cw, 1)[..., None] * 38).astype(np.uint8))
             return {"image": img, "info": {"live": True, "fine": fine, "empty": round(float(void.mean()), 3), "off": off}, "px": px, "cv": cv}
+        return characters
 
     # ---- comments for the agent
 
@@ -690,16 +698,22 @@ class Project:
         return p
 
     def motion(self, values, frame, view, fine=False):
-        """JPEG of any moment, quickly: one of the pictures that make the page's preview of the motion."""
-        if self.is_draft:
-            self._open({})                              # it knows how long it is only once it is open
-            frame = max(1, min(frame, self.render["frames"]))
-        im = Image.fromarray(self._draw(values, frame, {**view, "fine": fine, "sub": PLAYED})["image"])      # never from the test frames: both sides of a comparison are drawn the same way
-        if not fine:
-            im.thumbnail((MOTION, MOTION), Image.Resampling.BILINEAR)
-        buf = io.BytesIO()
-        im.save(buf, "JPEG", quality=92 if fine else 82)
-        return buf.getvalue()
+        """One of the pictures that make the page's preview of the motion, quickly. -> a function that gives the JPEG: as
+        for _drawn, what is left to do then needs no Blender (or asks it for a word only)."""
+        with self.lock:
+            if self.is_draft:
+                self._open({})                          # it knows how long it is only once it is open
+                frame = max(1, min(frame, self.render["frames"]))
+            characters = self._drawn(values, frame, {**view, "fine": fine, "sub": PLAYED})      # never from the test frames: both sides of a comparison are drawn the same way
+
+        def picture():
+            im = Image.fromarray(characters()["image"])
+            if not fine:
+                im.thumbnail((MOTION, MOTION), Image.Resampling.BILINEAR)
+            buf = io.BytesIO()
+            im.save(buf, "JPEG", quality=92 if fine else 82)
+            return buf.getvalue()
+        return picture
 
     def _moved_on(self, d):
         """Whether the scene has changed since the comment was made."""

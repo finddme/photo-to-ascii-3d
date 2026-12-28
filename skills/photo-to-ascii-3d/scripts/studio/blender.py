@@ -22,10 +22,14 @@ class BlenderError(Exception):
 class _Past(dict):
     def __init__(self, blender, camera):
         super().__init__()
-        self.blender, self.camera = blender, camera
+        self.blender, self.camera, self.key = blender, camera, blender.key
 
     def __missing__(self, frame):
-        self[frame] = self.blender.ask(op="extras", frame=frame, camera=self.camera)["extras"]
+        with self.blender.turn:                         # asked for while characters are made, when another picture may be under way
+            if self.blender.key != self.key:
+                raise BlenderError("the scene has changed")
+            if frame not in self:
+                self[frame] = self.blender.ask(op="extras", frame=frame, camera=self.camera)["extras"]
         return self[frame]
 
 
@@ -36,11 +40,16 @@ class Blender:
         self.exe, self.hook = exe, Path(hook)
         self.process = self.key = self.dir = None
         self.hello, self._past = {}, None
+        self.turn = threading.RLock()                   # one question at a time
         self.drawn = None, None, None                   # the last picture: what was asked, its channels, the answer
 
     def open(self, key, source, scene):
         """Have the code `source` of the file `scene` built and waiting. `key` tells whether it is the same scene.
         -> True when it was built anew."""
+        with self.turn:
+            return self._open(key, source, scene)
+
+    def _open(self, key, source, scene):
         if self.process and self.process.poll() is None and self.key == key:
             return False
         self.close()
@@ -89,12 +98,13 @@ class Blender:
         return got
 
     def ask(self, **q):
-        try:
-            self.process.stdin.write(json.dumps(q) + "\n")
-            self.process.stdin.flush()
-        except (OSError, AttributeError):
-            pass                                        # it has died: the reader says so below
-        return self._answer(self.ANSWER)
+        with self.turn:
+            try:
+                self.process.stdin.write(json.dumps(q) + "\n")
+                self.process.stdin.flush()
+            except (OSError, AttributeError):
+                pass                                    # it has died: the reader says so below
+            return self._answer(self.ANSWER)
 
     def past(self, camera):
         """-> {frame: what the scene says about its effects there}. Steam shows where its source was and how much it gave
