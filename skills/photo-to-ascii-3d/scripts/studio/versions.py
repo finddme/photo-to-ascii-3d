@@ -7,7 +7,7 @@
         /deleted         taken off the list; for a few seconds it can be taken back, then the folder goes
     at                   the version that was saved or opened last
 
-The first is made by itself, from the oldest files known, and stays. Each change (a request goes in or out, values are saved)
+The first is made by itself, from the oldest files known. It can be deleted like the others, but one saved version always stays. Each change (a request goes in or out, values are saved)
 is recorded as an automatic version: the scene after it, with what was changed. A scene that changed some other way, such as by
 hand in the code, is kept right before the next change. A scene that is there already is not kept twice.
 """
@@ -163,8 +163,8 @@ def rename(out, n, name):
 def delete(out, n):
     with _lock:
         d = folder(out, n)
-        if _read(d / "version.json").get("first"):
-            raise VersionError("first-stays")
+        if not _read(d / "version.json")["auto"] and sum(not v["auto"] for v in _all(out)) < 2:
+            raise VersionError("last-stays")
         _write(d / "deleted", {"until": time.time() + GRACE})
 
 
