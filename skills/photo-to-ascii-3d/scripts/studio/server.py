@@ -473,10 +473,13 @@ class Studio:
         while not self.closed.wait(notes.BEAT):
             try:
                 notes.beat(self.project.out)
-                notes.settle(self.project.out)
-                versions.settle(self.project.out)
             except OSError:
                 pass
+            try:
+                notes.settle(self.project.out)
+                versions.settle(self.project.out)
+            except Exception as e:                      # whatever it is, the signs of life go on
+                print(f"studio: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
 
     def restyle(self):
         self.job.start([sys.executable, *self.run, *self.project.restyle_args()])

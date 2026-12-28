@@ -31,6 +31,7 @@ from pathlib import Path
 from studio import given, manifest, session
 
 BEAT, GONE = 2, 15                                      # seconds between signs of life, and when they count as missing
+LOST, BACK, NEVER = 120, 10, 60                         # `wait` gives up: after this long without a sign (a busy computer is slow to give one), once the studio was closed (it may be starting again), when none was ever there
 AT_WORK = 10 * 60                                       # seconds without a sign for which an agent that took something still counts as there
 MAX_OPEN, SHOWN = 20, 30                                # comments open at once; closed ones the page still lists
 SIGNS = ".studio"                                       # in a folder of projects: where the signs of life are
@@ -355,10 +356,10 @@ def wait(path, limit=None):
     shelf = root(path)
     if shelf is None:
         path = path / "studio.json" if path.is_dir() else path
-        if _alive(path.parent.parent / SIGNS / "open.json"):      # the studio has the whole folder open: the user may go to another project
+        if _alive(path.parent.parent / SIGNS / "open.json", gone=LOST):      # the studio has the whole folder open: the user may go to another project
             shelf = path.parent.parent
     home, start = shelf / SIGNS if shelf else manifest.load(path)["out"] / "studio", time.time()
-    seen_open = False
+    seen_open, quiet, before = False, 0, time.monotonic()      # quiet: seconds without a sign, as far as this loop was running itself: not while the computer slept
     (home / "handed").unlink(missing_ok=True)
     while True:
         _beat(home / "listening")
@@ -370,14 +371,14 @@ def wait(path, limit=None):
             (home / "listening").unlink(missing_ok=True)
             still = [{"project": name, "id": s["id"]} if name else s["id"] for name, _, out, _ in places for s in listing(out) if s["status"] in ("read", "working")]
             still += [{"project": name, "first_version": True, **_asked(p.parent)} for name, p, _, _ in places if name and _begun(p.parent)]
-            print(json.dumps({"studio": "open" if _alive(home / "open.json") else "closed", "events": got, "still_open": still}, ensure_ascii=False, indent=2))
+            print(json.dumps({"studio": "open" if _alive(home / "open.json", gone=LOST) else "closed", "events": got, "still_open": still}, ensure_ascii=False, indent=2))
             return 0
-        now_open = _alive(home / "open.json")
-        seen_open = seen_open or now_open
-        late = time.time() - start
-        if not now_open and (seen_open or late > 60) or limit is not None and late > limit:
+        now, now_open = time.monotonic(), _alive(home / "open.json")
+        seen_open, quiet, before = seen_open or now_open, 0 if now_open else quiet + min(now - before, 1), now
+        over = quiet > (NEVER if not seen_open else LOST if (home / "open.json").exists() else BACK)      # closing the studio takes the file away
+        if over or limit is not None and time.time() - start > limit:
             (home / "listening").unlink(missing_ok=True)
-            print(json.dumps({"studio": "open" if now_open else "closed", "events": []}))
+            print(json.dumps({"studio": "closed" if over or not _alive(home / "open.json", gone=LOST) else "open", "events": []}))
             return 0
         time.sleep(0.5)
 
@@ -386,7 +387,7 @@ def whole(path):
     """What to give studio-wait: the folder of projects while a studio has that open, else this studio.json."""
     path = Path(path).resolve()
     shelf = path.parent.parent
-    return shlex.quote(str(shelf)) if _alive(shelf / SIGNS / "open.json") else path.name
+    return shlex.quote(str(shelf)) if _alive(shelf / SIGNS / "open.json", gone=LOST) else path.name
 
 
 def _signed(path, out):
