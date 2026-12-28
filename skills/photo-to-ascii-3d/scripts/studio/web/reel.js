@@ -42,7 +42,7 @@ const reel = {
     if (twin && JSON.parse(new TextDecoder().decode(new Uint8Array(got, 4, n))).full) { t.apart = true; s = t.space ??= new Space(document.createElement("canvas")); }
     await s.load(got); const { shapes, looks, edit, camera } = s.head, look = JSON.stringify([shapes, looks, edit || [], camera, t.view]); t.seen = { f, shapes, look };
     if (s === one.space && t !== one && look === one.seen.look && one.blob) return one.blob;
-    const v = t.view, c = v.own ? way.moved(s.head.camera, way.edit(s.head.edit || [], way.time(f))) : { ...v, shift: [0, 0] }, size = v.own ? state.size : [v.cols * state.cell[0], v.rows * state.cell[1]], k = Math.min(1, 1100 / Math.max(...size)), [w, h] = size.map(x => Math.round(x * k));
+    const v = t.view, c = v.own ? way.moved(s.head.camera, way.edit(s.head.edit || [], way.time(f))) : { ...v, shift: [0, 0] }, size = v.own ? camera.size || state.size : [v.cols * state.cell[0], v.rows * state.cell[1]], k = Math.min(1, 1100 / Math.max(...size)), [w, h] = size.map(x => Math.round(x * k));
     if (s.canvas.width !== w || s.canvas.height !== h) { s.canvas.width = w; s.canvas.height = h; } s.size2 = () => [w, h, 1];
     Object.assign(s, { eye: c.eye, tan: c.tan, shift: c.shift, frame: null, through: false, dist: c.dist || 5, fixed: { ahead: V.turn(c.quat, [0, 0, -1]), right: V.turn(c.quat, [1, 0, 0]), up: V.turn(c.quat, [0, 1, 0]) } });
     s.render([]); return t.blob = await new Promise(ok => s.canvas.toBlob(ok, "image/jpeg", .88));

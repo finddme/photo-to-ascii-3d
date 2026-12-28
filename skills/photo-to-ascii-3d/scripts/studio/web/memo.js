@@ -237,7 +237,7 @@ const memo = {
 const pose = () => JSON.stringify([look.own, look.when, S().eye, S().yaw, S().pitch, ...(look.own ? [] : [S().tan, $("gl").clientWidth, $("gl").clientHeight])]);      // the picture of the video only changes its size with the view
 function posed() {
   const s = S(), names = s.head.groups.map(g => g.label);
-  return { ...viewNow(), eye: s.eye, quat: s.quat(), tan: s.tan, shift: s.shift || [0, 0], dist: s.dist, hidden: [...s.hidden].map(g => names[g]), through: s.through };
+  return { ...viewNow(), eye: s.eye, quat: s.quat(), tan: s.tan, wide: s.wide, shift: s.shift || [0, 0], dist: s.dist, hidden: [...s.hidden].map(g => names[g]), through: s.through };
 }
 function stand(v) {
   const s = S(), names = s.head.groups.map(g => g.label); gliding++;

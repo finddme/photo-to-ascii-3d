@@ -632,7 +632,8 @@ class Project:
             t = 2 * np.cross(q, v)
             return np.asarray(v) + w * t + np.cross(q, t)
         rows, cols = cells["part"].shape
-        shape = cols * self.render["cell"][0] / (rows * self.render["cell"][1])
+        wide = view.get("wide") if _number(view.get("wide")) else 1             # see `camera` in live_hook.py
+        shape = cols * self.render["cell"][0] / (rows * self.render["cell"][1]) * wide
         shift = view.get("shift") if isinstance(view.get("shift"), list) and len(view["shift"]) == 2 and all(map(_number, view["shift"])) else [0, 0]
         box = box or [0, 0, 1, 1]
         solid = where & (cells["part"] > 0)

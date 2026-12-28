@@ -328,7 +328,7 @@ class Studio:
         p = self.project
         what = ["draft", d["draft"], p.mark(d["draft"])] if d.get("draft") is not None else versions.signed(p, d.get("version"))
         # 3: the way they are drawn. Count it up when that changes, or old pictures play among the new
-        place = reel.place(p.out, [3, what, values, view, fine, versions.signed(p) if d.get("draft") is not None else ""], frame)
+        place = reel.place(p.out, [4, what, values, view, fine, versions.signed(p) if d.get("draft") is not None else ""], frame)
         if not place.is_file():
             with self.drawing:
                 self._here()

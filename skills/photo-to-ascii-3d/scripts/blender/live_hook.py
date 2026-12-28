@@ -55,7 +55,7 @@ def add(obj, *a, **k):
 
 
 def render_all(scene, out, render, update, only=""):
-    ready.update(scene=scene, render=render, update=update)
+    ready.update(scene=scene, render=render, update=update, aspect=(scene.render.pixel_aspect_x, scene.render.pixel_aspect_y))
 
 
 scenekit.add, scenekit.render_all = add, render_all
@@ -319,14 +319,15 @@ def aim(cam):
 
 def camera():
     cam, r = ready["scene"].camera, ready["render"]
-    w, h = r["cols"] * r["cell"][0], r["rows"] * r["cell"][1]
+    w, h = (r[n] * r["sub"][i] * ready["aspect"][i] for i, n in enumerate(("cols", "rows")))      # the picture as Blender frames it
+    size = [r["cols"] * r["cell"][0], r["rows"] * r["cell"][1]]                                    # and as it is shown
     d = cam.data
     wide = d.sensor_fit == "HORIZONTAL" or (d.sensor_fit == "AUTO" and w >= h)
-    size = (d.sensor_height if d.sensor_fit == "VERTICAL" else d.sensor_width) / d.lens / 2
-    half = size * h / w if wide else size               # tangent of half the vertical field of view
+    reach = (d.sensor_height if d.sensor_fit == "VERTICAL" else d.sensor_width) / d.lens / 2
+    half = reach * h / w if wide else reach             # tangent of half the vertical field of view
     m = cam.matrix_world
-    return {"eye": list(m.translation), "quat": list(m.to_quaternion()), "tan": half, "shift": [d.shift_x * size / half, d.shift_y * size / half],
-            "ortho": d.type == "ORTHO"}
+    return {"eye": list(m.translation), "quat": list(m.to_quaternion()), "tan": half, "shift": [d.shift_x * reach / half, d.shift_y * reach / half],
+            "wide": w / h * size[1] / size[0], "size": size, "ortho": d.type == "ORTHO"}
 
 
 def listed():
@@ -367,10 +368,8 @@ def render(q):
         bpy.context.view_layer.update()
         extras = (info() if callable(info) else info if not view else {}) or {}
         r.resolution_x, r.resolution_y = q["cols"] * q["sub"][0], q["rows"] * q["sub"][1]
-        ax, ay = q["cell"][0] / q["sub"][0], q["cell"][1] / q["sub"][1]          # cells are not square: keep the shape
-        if not view:                                    # exactly as the render makes it: where `sub` has other proportions than `cell`, that is a little stretched
-            own = ready.setdefault("aspect", (r.pixel_aspect_x, r.pixel_aspect_y))
-            ax, ay = (a * whole / now for a, whole, now in zip(own, ready["render"]["sub"], q["sub"]))
+        # a character covers what it covers in the render, from every side: where `sub` has other proportions than `cell`, all is a little stretched
+        ax, ay = (a * whole / now for a, whole, now in zip(ready["aspect"], ready["render"]["sub"], q["sub"]))
         r.pixel_aspect_x, r.pixel_aspect_y = ax / min(ax, ay), ay / min(ax, ay)
         scene.cycles.samples = q["samples"]
         shot[0] += 1

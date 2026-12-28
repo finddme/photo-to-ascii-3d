@@ -109,7 +109,7 @@ const way = {
       leave(); const s = S(), line = way.line(), long = Math.max(...line.map(p => V.len(V.sub(p, line[0])))), near = long > .1 ? long * 1.6 : 1e9;      // what it looks at only when that is near: the way itself has to be large enough to take hold of
       const pts = [...line, ...way.list.map((_, i) => way.place(i)).map(p => V.add(p.eye, V.sub(p.aim, p.eye), Math.min(1, near / V.len(V.sub(p.aim, p.eye)))))], lo = [0, 1, 2].map(r => Math.min(...pts.map(p => p[r]))), hi = [0, 1, 2].map(r => Math.max(...pts.map(p => p[r])));
       const r = Math.max(V.len(V.sub(hi, lo)) / 2, .2), mid = lo.map((v, i) => (v + hi[i]) / 2); s.fixed = null; s.tan = .42; s.pitch = -.78; s.yaw += .35;
-      s.dist = r / Math.min(s.tan, s.tan * $("gl").clientWidth / $("gl").clientHeight) * 1.15; s.eye = V.add(mid, s.axes().ahead, -s.dist);
+      s.dist = r / Math.min(s.tan, s.tan * s.wide * $("gl").clientWidth / $("gl").clientHeight) * 1.15; s.eye = V.add(mid, s.axes().ahead, -s.dist);
     });
   },
 
@@ -177,8 +177,8 @@ const way = {
   shift(at, name, by) { const k = way.list[at]; k[name] = way.drag.from.map((v, r) => +(v + by[r]).toFixed(3) || 0); way.keep(false); },
   slide(p, q, dx, dy) {                                         // how far a point p, seen at q, goes when the hand goes dx, dy: along the ground when one looks down, so that it does not sink into the floor
     const s = S(), { ahead, right, up } = s.axes(), w = $("gl").clientWidth, h = $("gl").clientHeight, k = 2 * s.tan * q[2] / h;
-    if (Math.abs(ahead[2]) < .4) return V.add(right.map(v => v * dx * k), up, -dy * k);
-    const d = V.add(V.add(ahead, right, ((q[0] + dx) / w * 2 - 1) * s.tan * w / h), up, (1 - (q[1] + dy) / h * 2) * s.tan), t = (p[2] - s.eye[2]) / d[2];
+    if (Math.abs(ahead[2]) < .4) return V.add(right.map(v => v * dx * k * s.wide), up, -dy * k);
+    const d = V.add(V.add(ahead, right, ((q[0] + dx) / w * 2 - 1) * s.tan * s.wide * w / h), up, (1 - (q[1] + dy) / h * 2) * s.tan), t = (p[2] - s.eye[2]) / d[2];
     return t > 0 && t < q[2] * 3 ? [s.eye[0] + d[0] * t - p[0], s.eye[1] + d[1] * t - p[1], 0] : null;
   },
   nudge(i, dx, dy) { const p = way.place(i).eye, q = way.to(p), by = q && way.slide(p, q, dx, dy); if (!by) return; way.drag = { from: way.list[i].move }; way.shift(i, "move", by); way.drag = null; settle(); },
@@ -190,7 +190,7 @@ const way = {
     const p = e.target.closest("#waypts g"), aim = e.target.closest("#wayaim"), arm = e.target.closest("#wayhand g"); if (e.button || !(p || aim || arm)) return;
     e.stopPropagation(); e.preventDefault(); if (p) { p.focus({ preventScroll: true }); if (+p.dataset.i !== way.at) way.select(+p.dataset.i); else play(false); }
     const at = way.place(way.at), from = aim ? at.aim : at.eye, q = way.to(from); if (!q) return;
-    const s = S(), h = $("gl").clientHeight, name = aim ? "aim" : "move"; way.drag = { x: e.clientX, y: e.clientY, name, i: way.at, from: way.list[way.at][name], far: 0, k: 2 * s.tan * q[2] / h, axes: s.axes(), at: from, q };
+    const s = S(), h = $("gl").clientHeight, name = aim ? "aim" : "move"; way.drag = { x: e.clientX, y: e.clientY, name, i: way.at, from: way.list[way.at][name], far: 0, k: 2 * s.tan * q[2] / h, wide: s.wide, axes: s.axes(), at: from, q };
     if (arm) { const r = [...$("wayhand").children].indexOf(arm), L = 74 * way.drag.k, t = way.to(from.map((v, i) => v + (i === r ? L : 0))); if (!t) { way.drag = null; return; } Object.assign(way.drag, { r, L, u: [t[0] - q[0], t[1] - q[1]] }); }
     svg.setPointerCapture(e.pointerId);
   });
@@ -198,7 +198,7 @@ const way = {
     const d = way.drag; if (!d) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; d.far = Math.max(d.far, Math.hypot(dx, dy)); if (d.far < 4) return;
     if (d.r !== undefined) { const n = d.L * (dx * d.u[0] + dy * d.u[1]) / (d.u[0] ** 2 + d.u[1] ** 2); way.shift(d.i, d.name, [0, 1, 2].map(i => i === d.r ? n : 0)); }
     else if (d.name === "move") { const by = way.slide(d.at, d.q, dx, dy); if (by) way.shift(d.i, d.name, by); }
-    else way.shift(d.i, d.name, V.add(d.axes.right.map(v => v * dx * d.k), d.axes.up, -dy * d.k));
+    else way.shift(d.i, d.name, V.add(d.axes.right.map(v => v * dx * d.k * d.wide), d.axes.up, -dy * d.k));
   });
   svg.addEventListener("lostpointercapture", () => { const d = way.drag; way.drag = null; if (d?.far >= 4) settle(); });
   svg.addEventListener("keydown", e => {

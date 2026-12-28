@@ -64,7 +64,7 @@ class Space {
     this.ready = !!gl;
     this.head = null; this.hidden = new Set(); this.selected = null; this.chosen = null;      // a part, or a set of single objects
     this.through = true;
-    this.eye = [0, -5, 2]; this.yaw = 0; this.pitch = 0; this.dist = 5; this.tan = .5;
+    this.eye = [0, -5, 2]; this.yaw = 0; this.pitch = 0; this.dist = 5; this.tan = .5; this.wide = 1;
     if (gl) this.setup();
   }
 
@@ -108,6 +108,7 @@ class Space {
       });
       this.tag = new Uint8Array(head.members.length * 4);
     } else Object.assign(this.head, { camera: head.camera, looks: head.looks, edit: head.edit });
+    this.wide = this.head.camera.wide || 1;
     const count = this.head.members.length;
     this.place = new Float32Array(part.pose.slice(0, count * 48).buffer);
     this.off = part.pose.slice(count * 48, count * 49);
@@ -179,16 +180,17 @@ class Space {
   aim(eye, ahead, dist) { this.fixed = null; const a = V.unit(ahead); this.eye = [...eye]; this.pitch = Math.asin(Math.max(-1, Math.min(1, a[2]))); if (Math.hypot(a[0], a[1]) > 1e-4) this.yaw = Math.atan2(a[0], a[1]); this.dist = dist; this.shift = [0, 0]; }
   orbit(dx, dy) { const t = this.target; this.yaw += dx; this.pitch = Math.max(-1.5533, Math.min(1.5533, this.pitch + dy)); this.eye = V.add(t, this.axes().ahead, -this.dist); }
   turn(dx, dy) { this.yaw += dx; this.pitch = Math.max(-1.5533, Math.min(1.5533, this.pitch + dy)); }
-  pan(dx, dy) { const { right, up } = this.axes(), k = 2 * this.tan * this.dist; this.eye = V.add(V.add(this.eye, right, -dx * k), up, dy * k); }
+  pan(dx, dy) { const { right, up } = this.axes(), k = 2 * this.tan * this.dist; this.eye = V.add(V.add(this.eye, right, -dx * k * this.wide), up, dy * k); }
   zoom(k) { const t = this.target; this.dist = Math.max(.05, Math.min(this.size * 3, this.dist * k)); this.eye = V.add(t, this.axes().ahead, -this.dist); }
   walk(right, ahead, up) { const a = this.axes(); this.eye = V.add(V.add(V.add(this.eye, a.right, right), a.ahead, ahead), [0, 0, 1], up); }
 
-  /* `frame` [x, y, w, h] in canvas pixels is where `tan` and `shift` apply; the rest of the canvas sees further out */
+  /* `frame` [x, y, w, h] in canvas pixels is where `tan` and `shift` apply; the rest of the canvas sees further out.
+     `wide`: how much more is seen across than square pixels would show, as in the render (`camera` in live_hook.py) */
   matrix(w, h) {
     const { ahead, right, up } = this.axes(), e = this.eye, [fx, fy, fw, fh] = this.frame || [0, 0, w, h], [sx, sy] = this.shift || [0, 0];
     const near = Math.max(.01, Math.min(this.dist * .02, .2)), far = Math.max(this.size * 12, this.deep * 1.5, 50), k = 1 / this.tan * fh / h;
-    const ox = (2 * (fx + fw / 2) / w - 1) - 2 * sx * fh / w, oy = (1 - 2 * (fy + fh / 2) / h) - 2 * sy * fh / h;   // where the camera's middle lands
-    const A = -(far + near) / (far - near), B = -2 * far * near / (far - near), kx = k * h / w, d = v => -V.dot(v, e);
+    const ox = (2 * (fx + fw / 2) / w - 1) - 2 * sx * fh / w / this.wide, oy = (1 - 2 * (fy + fh / 2) / h) - 2 * sy * fh / h;   // where the camera's middle lands
+    const A = -(far + near) / (far - near), B = -2 * far * near / (far - near), kx = k * h / w / this.wide, d = v => -V.dot(v, e);
     const r0 = [...right, d(right)], r1 = [...up, d(up)], r2 = [...ahead, d(ahead)];           // r2 = depth ahead
     const rows = [r0.map((v, i) => v * kx + ox * r2[i]), r1.map((v, i) => v * k + oy * r2[i]), r2.map((v, i) => -A * v + (i === 3 ? B : 0)), r2];
     return new Float32Array([0, 1, 2, 3].flatMap(c => rows.map(r => r[c])));

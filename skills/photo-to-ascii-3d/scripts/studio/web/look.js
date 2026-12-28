@@ -100,7 +100,7 @@ function home() { if (!S()?.head) return; glide(ownCamera); }
 function focus(whole) {
   const g = whole === true ? null : S()?.selected, b = g === null || g === undefined ? S()?.all : S().boxOf(g);
   if (!b) return;
-  glide(() => { leave(); const s = S(), mid = [0, 1, 2].map(r => (b[r] + b[r + 3]) / 2), r = V.len([0, 1, 2].map(q => b[q + 3] - b[q])) / 2; s.dist = Math.max(.1, r / Math.min(s.tan, s.tan * $("gl").clientWidth / $("gl").clientHeight) * 1.05); s.eye = V.add(mid, s.axes().ahead, -s.dist); });
+  glide(() => { leave(); const s = S(), mid = [0, 1, 2].map(r => (b[r] + b[r + 3]) / 2), r = V.len([0, 1, 2].map(q => b[q + 3] - b[q])) / 2; s.dist = Math.max(.1, r / Math.min(s.tan, s.tan * s.wide * $("gl").clientWidth / $("gl").clientHeight) * 1.05); s.eye = V.add(mid, s.axes().ahead, -s.dist); });
 }
 function moved() { paint(); ascii(); }
 
@@ -113,7 +113,7 @@ function show3d() {
   s.frame = look.own ? crop() : null; if (!look.own) s.shift = [0, 0];
   const extra = [];
   if (!look.own) {                                               // the original camera, and the way it goes
-    const c = way.now(), d = Math.min(s.size * .05, 1.2), at = (x, y) => V.add(c.eye, V.turn(c.quat, [x * d * c.tan * state.size[0] / state.size[1] + 2 * c.shift[0] * c.tan * d, y * d * c.tan + 2 * c.shift[1] * c.tan * d, -d]));
+    const c = way.now(), d = Math.min(s.size * .05, 1.2), at = (x, y) => V.add(c.eye, V.turn(c.quat, [x * d * c.tan * s.wide * state.size[0] / state.size[1] + 2 * c.shift[0] * c.tan * d, y * d * c.tan + 2 * c.shift[1] * c.tan * d, -d]));
     const q = [at(-1, -1), at(1, -1), at(1, 1), at(-1, 1)], k = [1, 1, 1, .95], tip = [at(-.35, 1.12), at(.35, 1.12), at(0, 1.6)];
     q.forEach((p, i) => extra.push([c.eye, p, k], [p, q[(i + 1) % 4], k])); tip.forEach((p, i) => extra.push([p, tip[(i + 1) % 3], k]));
     if (!way.on) way.line().forEach((p, i, all) => i && extra.push([all[i - 1], p, [.85, .83, .8, .8]]));
@@ -328,7 +328,7 @@ function pickTool(t) { look.tool = t; hint(t === "box" ? T.boxHint : ""); if (t 
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y, h = $("gl").clientHeight; drag.far += Math.abs(dx) + Math.abs(dy);
     if (drag.far < 5) return;
     drag.x = e.clientX; drag.y = e.clientY;
-    free(s => drag.how === "pan" ? s.pan(dx / h, dy / h) : drag.how === "turn" ? s.turn(-dx / h * s.tan * 2, dy / h * s.tan * 2) : s.orbit(dx / h * 3.6, -dy / h * 3.6));
+    free(s => drag.how === "pan" ? s.pan(dx / h, dy / h) : drag.how === "turn" ? s.turn(-dx / h * s.tan * s.wide * 2, dy / h * s.tan * 2) : s.orbit(dx / h * 3.6, -dy / h * 3.6));
   });
   gl.addEventListener("pointerup", e => {
     if (drag && drag.how === "box" && drag.far > 5) memo.release();
