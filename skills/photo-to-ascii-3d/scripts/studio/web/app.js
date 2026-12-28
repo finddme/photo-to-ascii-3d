@@ -422,17 +422,19 @@ function zoomTo(next, px = null, py = null) {                   // keeps the poi
 
 const seconds = f => ((f - 1) / state.fps).toFixed(1) + T.sec;
 function moment(f) { frame = state.moments.reduce((a, b) => Math.abs(b - f) < Math.abs(a - f) ? b : a); clock(frame); }
+const total = () => { const n = reel.asked(); return Math.max(state.frames, n && memo.info[memo.key(n)]?.frames || 0); };      // a request can make the video longer: before and after play to its end
 function clock(f) {
-  way.panel(); $("scrub").value = f; $("scrub").style.setProperty("--p", 100 * (f - 1) / Math.max(1, state.frames - 1) + "%"); $("clock").textContent = seconds(f);
+  $("scrub").max = total();
+  way.panel(); $("scrub").value = f; $("scrub").style.setProperty("--p", 100 * (f - 1) / Math.max(1, total() - 1) + "%"); $("clock").textContent = seconds(f);
   $("scrub").setAttribute("aria-valuetext", seconds(f));
   const all = [...$("film").children], near = all.reduce((a, b) => Math.abs(b.dataset.f - f) < Math.abs(a.dataset.f - f) ? b : a, all[0]);
   for (const b of all) { b.setAttribute("aria-checked", b === near); b.tabIndex = b === near ? 0 : -1; }
 }
 function go(f) {
-  if (reel.on) return reel.seek(f); memo.close();
+  if (reel.on) return reel.seek(f); if (total() > state.frames && !look.on) return reel.still(f); memo.close();
   if (look.on) { play(false); return void lookAt(f); }
   const was = frame; moment(f); if (was !== frame) { late("now", T.drawing1); draw(); reference(); } }
-const hop = d => { if (reel.on) return reel.seek(Math.min(state.frames, Math.max(1, reel.at + d))); const m = state.moments, f = m[m.indexOf(frame) + d]; if (f) go(f); };
+const hop = d => { if (reel.on) return reel.seek(Math.min(total(), Math.max(1, reel.at + d))); const m = state.moments, f = m[m.indexOf(frame) + d]; if (f) go(f); };
 
 const few = () => !state.live && state.moments.length <= FILM;   // every moment has its small picture: no slider needed
 const filmed = new Map();                                       // frame -> { src, key }: `key` tells which scene the picture shows

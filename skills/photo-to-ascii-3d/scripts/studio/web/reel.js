@@ -32,7 +32,8 @@ const reel = {
 
   async picture(blob) { const i = new Image(); i.src = URL.createObjectURL(blob); await i.decode().catch(() => {}); return i; },
   async get(t, f, fine) {
-    const at = fine ? t.sharp : t.frames; if (at.has(f)) return;
+    const at = fine ? t.sharp : t.frames; if (at.has(f)) return; const end = t.src.values && f > state.frames ? state.frames : f;      // the scene as it is ends there: it stands still while the longer one goes on
+    if (end !== f) { await reel.get(t, end, fine); if (at.has(end)) at.set(f, at.get(end)); return; }
     const blob = t.solid ? await reel.solid(t, f) : await api("/api/motion", { ...t.src, view: t.view, frame: f, fine }); if (blob) at.set(f, await reel.picture(blob));
   },
   async solid(t, f) {                                           // drawn here, on a canvas of its own. Often both sides have the same shapes: then the first one's are asked about, and used
@@ -70,7 +71,8 @@ const reel = {
 
   /* ---- playing ---- */
 
-  show(f) { reel.at = f; for (const t of reel.tracks) { const i = t.sharp.get(f) || t.frames.get(f); if (i) for (const e of t.put()) { if (e.src !== i.src) e.src = i.src; e.classList.remove("late"); } } if (look.on) { $("ascii").classList.add("on"); place(); } clock(f); },
+  /* decoding: both sides must change in the same paint, or one shows the moment before the other */
+  show(f) { reel.at = f; for (const t of reel.tracks) { const i = t.sharp.get(f) || t.frames.get(f); if (i) for (const e of t.put()) { e.decoding = "sync"; if (e.src !== i.src) e.src = i.src; e.classList.remove("late"); } } if (reel.what[0] === "r") { $("wastag").textContent = `${T.wasTag} ${seconds(Math.min(f, state.frames))}`; $("istag").textContent = `${T.isTag} ${seconds(f)}`; } if (look.on) { $("ascii").classList.add("on"); place(); } clock(f); },
   roll(run) {                                                   // in real time, with the moments there are
     let from = reel.at >= reel.last || reel.once ? reel.first : reel.at, t0 = performance.now(), seen = 0;
     const tick = now => {
@@ -82,20 +84,20 @@ const reel = {
     requestAnimationFrame(tick);
   },
   sign() { $("play").innerHTML = icon(reel.playing ? "M7 4.500v11M13 4.500v11" : "M6.500 4v12l9-6Z"); $("play").setAttribute("aria-label", reel.playing ? T.pause : T.play); },
-  start(first = 1, last = state.frames, once = false, from = first) {
+  start(first = 1, last = total(), once = false, from = first) {
     const at = reel.on ? reel.at : look.on ? look.when : reel.asked()?.frame ?? frame; if (look.on && !S()?.head) return;
     reel.prepare(); Object.assign(reel, { playing: true, first, last, once, at: once ? from : Math.min(last, at) }); reel.sign(); note("draw", ""); reel.fill(++reel.run);
   },
   pause() { reel.playing = false; reel.run++; work("reel", ""); reel.sign(); reel.rest(); },
   toggle() { reel.playing ? reel.pause() : reel.start(); },
   async rest() {                                                // it stands still: this very moment, and sharp
-    const run = ++reel.run, f = reel.at = Math.min(state.frames, Math.max(1, Math.round(reel.at))); clock(f); reel.resting = true;
+    const run = ++reel.run, f = reel.at = Math.min(total(), Math.max(1, Math.round(reel.at))); clock(f); reel.resting = true;
     try { for (const fine of [false, true]) { if (fine && reel.tracks[0].solid) break; if (!fine && reel.tracks.every(t => t.sharp.has(f))) continue; for (const t of reel.tracks) { await reel.get(t, f, fine); if (run !== reel.run) return; } reel.show(f); } }
     catch (e) { if (run !== reel.run) return; if (e.code === "interrupted") return void setTimeout(() => run === reel.run && reel.on && reel.rest(), 400); note("draw", e.code === "no-gl" ? T.noGL : say(e)); }
     finally { if (run === reel.run) { reel.resting = false; reel.count(); } }
   },
   seek(f) { if (reel.playing) { reel.playing = false; reel.sign(); work("reel", ""); } reel.run++; reel.at = f; const near = reel.ready.reduce((a, b) => Math.abs(b - f) < Math.abs(a - f) ? b : a, reel.ready[0]); if (near) reel.show(near); reel.at = f; clock(f); clearTimeout(reel.soon); reel.soon = setTimeout(() => reel.on && !reel.playing && reel.rest(), 160); },
-  still(f) { reel.prepare(); reel.at = f; reel.first = 1; reel.last = state.frames; work("reel", T.drawing1); reel.rest().then(() => work("reel", "")); },      // the comparison in 3D, before anyone presses play
+  still(f) { reel.prepare(); reel.at = f; reel.first = 1; reel.last = total(); work("reel", T.drawing1); reel.rest().then(() => work("reel", "")); },      // the comparison in 3D, before anyone presses play
 
   end() {                                                       // back to the sharp stills
     if (!reel.on) return; const was = reel.what; Object.assign(reel, { on: false, playing: false, resting: false }); reel.run++; clearTimeout(reel.soon); work("reel", ""); reel.sign();

@@ -48,6 +48,7 @@ class StudioError(Exception):
 
 
 MOTION = 1100                                           # pixels of the longer side of a picture of the motion
+PLAYED = [2, 2]                                         # points per character while it plays: with one, lines are thin and the glow is weak beside the finished video
 
 
 def knobs_kind(k):
@@ -468,7 +469,7 @@ class Project:
             own, fine = bool(v.get("own")), bool(v.get("fine"))
             render = self._with(self._split(values)[0])
             q = {"frame": f, "cols": render["cols"], "rows": render["rows"], "cell": render["cell"], "view": None, "camera": self._path(values),
-                 "sub": render["sub"] if fine else [1, 1], "samples": SAMPLES}
+                 "sub": render["sub"] if fine else [min(a, b) for a, b in zip(render["sub"], v["sub"] if v.get("sub") == PLAYED else [1, 1])], "samples": SAMPLES}
             if not own:
                 eye, quat = v.get("eye"), v.get("quat")
                 ok = all(isinstance(x, list) and len(x) == n and all(map(_number, x)) for x, n in ((eye, 3), (quat, 4)))
@@ -689,10 +690,7 @@ class Project:
         if self.is_draft:
             self._open({})                              # it knows how long it is only once it is open
             frame = max(1, min(frame, self.render["frames"]))
-        if view.get("own") and not self.is_draft and frame in self.files and not self.stale and not self._split(values)[1] and self._path(values) == self.camera:
-            im = Image.fromarray(self.image(values, frame))
-        else:
-            im = Image.fromarray(self._draw(values, frame, {**view, "fine": fine})["image"])
+        im = Image.fromarray(self._draw(values, frame, {**view, "fine": fine, "sub": PLAYED})["image"])      # never from the test frames: both sides of a comparison are drawn the same way
         if not fine:
             im.thumbnail((MOTION, MOTION), Image.Resampling.BILINEAR)
         buf = io.BytesIO()
@@ -756,7 +754,7 @@ class Project:
         got = self._draw(values, f, self._stand(note))
         now, was = self._cells(got), np.load(d / cells)
         im = Image.fromarray(got["image"])
-        info = {"outside": None, "inside": None, "picked": bool(was["here"].any()), "draft": mark}
+        info = {"outside": None, "inside": None, "picked": bool(was["here"].any()), "draft": mark, "frames": self.render["frames"]}
         if was["part"].shape == now["part"].shape:
             moved = np.abs(now["tone"] - was["tone"]).max(-1) > DIFFERS
             asked = was["here"] if was["here"].any() else self._inside(note["box"], moved.shape) if note["box"] else np.ones_like(moved)
@@ -779,7 +777,7 @@ class Project:
             im.save(d / "now.png")
             colour.save(d / "now-color.png")
             made = [d / "now.png", d / "now-color.png"]
-            for f in frames:
+            for f in map(p._frame, frames):             # the draft can be longer than the scene
                 shot = p._draw({}, f, {"own": True, "fine": True})
                 made.append(d / f"video-{f:04d}.png")
                 Image.fromarray(shot["image"]).save(made[-1])
@@ -800,7 +798,7 @@ class Project:
         if info.get("draft") != mark:
             cells = self._basis(d, note)
             info = trial().compare(d, note, mark, cells)[0]
-        return {k: info[k] for k in ("outside", "inside", "picked")}
+        return {k: info.get(k) for k in ("outside", "inside", "picked", "frames")}      # frames: of the draft, which can be longer than the scene
 
     def files_of_scene(self):
         return sorted({self.path, self.m["code"], self.m["scene"]})
@@ -1035,7 +1033,7 @@ def main():
             notes.drafts(Path(path).resolve(), notes.folder(manifest.load(path)["out"], int(n)))
             p = Project(Path(path), blender=blender)
             with making.looking(p.out):
-                print(json.dumps(p.glance(int(n), text, [p._frame(int(f)) for f in frames.split(",") if f]), ensure_ascii=False, indent=2))
+                print(json.dumps(p.glance(int(n), text, [int(f) for f in frames.split(",") if f]), ensure_ascii=False, indent=2))
         except (StudioError, BlenderError, notes.NoteError) as e:
             raise SystemExit(f"studio-look: {e}")
         return

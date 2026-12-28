@@ -195,7 +195,7 @@ const memo = {
     const n = memo.get(memo.open), ready = n && n.changed, k = n ? memo.step ?? (ready ? null : n.steps.findLastIndex(s => s.picture && !s.old)) : null, step = n && k !== null && k >= 0 ? n.steps[k] : null;
     if (reel.on && reel.what[0] === "r") { if (n && memo.step === null && !memo.diff && !memo.trial && !memo.draft && reel.what === "r" + memo.key(n)) return; return reel.end(); }
     const on = !!n && !memo.trial && !memo.draft && !!(step?.picture || ready && n.status !== "applied"), mine = memo.shown = {};
-    if (on && reel.on) reel.end(); $("review").hidden = !on; $("dock").hidden = look.on || on; if (!on) return void (reel.mode === "solid" && !reel.on && reel.sync());
+    if (on && reel.on) reel.end(); if (!reel.on && !look.on && (on || !$("review").hidden)) setTimeout(() => !reel.on && !look.on && clock(on ? n.frame : frame)); $("review").hidden = !on; $("dock").hidden = look.on || on; if (!on) return void (reel.mode === "solid" && !reel.on && reel.sync());
     memo.stack();
     const known = step || memo.info[memo.key(n)], was = !known && memo.pics.has(memo.last.get(n.id) + "|after|") ? memo.last.get(n.id) : null, at = " " + seconds(n.frame); $("wastag").textContent = `${T.wasTag}${at} (${known ? T.zoomHint : was ? T.redrawing : T.wasEarly})`; $("istag").textContent = step ? memo.step === null ? `${T.soFar}: ${step.text}` : step.text : (memo.diff ? T.diffTag : T.isTag) + at + (was ? ` (${T.redrawing})` : "");
     const put = async (img, url) => { const u = await url; if (mine === memo.shown && u && img.src !== u) img.src = u; return u; };

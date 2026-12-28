@@ -69,6 +69,8 @@ that was tried but never gave a clean result, so check its effect yourself.
   away from lamps. [street]
 - One thing changing the framing at a time; no walking bob, no idle sway. A
   sub-cell camera wobble makes the whole picture ripple. [street]
+- `sub` in other proportions than `cell` (4x6 cells with 3x4) stretches the
+  picture, there by 12.5 % in height. Keep them alike: 4x6 with 2x3, 6x10 with 3x5. [fireworks]
 - An orbit with a 60 degrees per second peak and a radius swinging between
   4 and 8 m was dizzying; pillars inside the orbit swept across the frame.
   An even 36 degrees per second at a fixed 7.6 m, with nothing inside the

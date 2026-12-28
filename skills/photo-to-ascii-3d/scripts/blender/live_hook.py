@@ -368,6 +368,9 @@ def render(q):
         extras = (info() if callable(info) else info if not view else {}) or {}
         r.resolution_x, r.resolution_y = q["cols"] * q["sub"][0], q["rows"] * q["sub"][1]
         ax, ay = q["cell"][0] / q["sub"][0], q["cell"][1] / q["sub"][1]          # cells are not square: keep the shape
+        if not view:                                    # exactly as the render makes it: where `sub` has other proportions than `cell`, that is a little stretched
+            own = ready.setdefault("aspect", (r.pixel_aspect_x, r.pixel_aspect_y))
+            ax, ay = (a * whole / now for a, whole, now in zip(own, ready["render"]["sub"], q["sub"]))
         r.pixel_aspect_x, r.pixel_aspect_y = ax / min(ax, ay), ay / min(ax, ay)
         scene.cycles.samples = q["samples"]
         shot[0] += 1
