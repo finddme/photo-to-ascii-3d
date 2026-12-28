@@ -38,8 +38,8 @@ const trace = {
     const a = old ? old.split("\n") : [], b = now ? now.split("\n") : []; while (a.length && b.length && a[0] === b[0]) { a.shift(); b.shift(); } while (a.length && b.length && a.at(-1) === b.at(-1)) { a.pop(); b.pop(); } return { a, b };
   },
   fold(e, key) { e.open = trace.unfolded.has(key); e.addEventListener("toggle", () => { e.open ? trace.unfolded.add(key) : trace.unfolded.delete(key); }); },
-  /* the steps as they stand on the page. going: it is still at it; empty: what to say before the first step */
-  work(items, { key, going, code, empty, step }) {
+  /* the steps as they stand on the page. going: it is still at it; behind: what goes on by itself although it ended its turn; empty: what to say before the first step */
+  work(items, { key, going, code, empty, step, behind }) {
     const last = items.at(-1), out = [];
     for (const s of items) {
       if (s.kind === "text") { if (s.text.trim()) out.push(make("p", "saying", s.text.trim())); }
@@ -57,6 +57,7 @@ const trace = {
     }
     if (going) {
       if (last?.kind === "ask") out.push(make("p", "asks", L.asks));
+      else if (last?.kind === "stop" && behind) { const d = make("div", "did run"), h = make("div"); h.append(make("i"), make("span", "", behind)); d.append(h); out.push(d); }
       else if (last?.kind === "stop") out.push(make("p", "asks", L.stopped));
       else if (!(last?.kind === "do" && !last.done)) { const d = make("div", "did run"), h = make("div"), t = make("time"); t.dataset.since = last ? last.done?.at || last.at : 0; h.append(make("i"), make("span", "", last ? L.thinking : empty)); if (last) h.append(t); d.append(h); out.push(d); }
     }

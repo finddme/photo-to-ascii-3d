@@ -3,7 +3,7 @@
 const F = ko ? {
   name: "새 프로젝트", ask: "영상에서 무슨 일이 일어나면 좋을까요?", tip: "비워 두면 AI가 움직임을 몇 가지 제안해요.", ideas: ["천천히, 조용하게", "날씨가 바뀌게", "불이 하나씩 켜지게"], field: "원하는 장면을 적어 주세요",
   keeps: "사진은 이 컴퓨터에만 저장되고, 위치 정보는 지워요. 장면을 만들 때 Claude Code가 사진을 읽어요.", other: "다른 사진", start: "시작", starting: "시작하는 중…",
-  sent: "사진을 보냈어요", said: "답을 보냈어요", waits: "Claude Code가 받기를 기다리는 중", reading: "사진을 읽고 움직임을 구상하는 중", building: "장면 만들기", changing: "장면 고치기", comparing: "사진과 비교하기", drawing: "첫 화면 그리기", part: d => `${d.of}장 중 ${d.done}장`, opening: "스튜디오를 준비하는 중",
+  sent: "사진을 보냈어요", said: "답을 보냈어요", waits: "Claude Code가 받기를 기다리는 중", reading: "사진을 읽고 움직임을 구상하는 중", building: "장면 만들기", changing: "장면 고치기", comparing: "사진과 비교하기", drawing: "첫 화면 그리기", part: d => `${d.of}장 중 ${d.done}장`, opening: "스튜디오를 준비하는 중", behind: { previz: "뒤에서 움직임 미리보기를 만드는 중", test: "뒤에서 첫 화면을 그리는 중" },
   soFar: { color: "지금까지의 장면", clay: "지금까지의 장면, 색 없이", frame: "시험 화면" }, addField: "만드는 동안 보탤 말을 적어 주세요", earlier: n => `앞선 작업 ${n}개`, way: "고른 움직임, 대략의 길",
   nextPlan: "움직임 고르기", nextFrames: "첫 화면 확인하기", nextStudio: "여기에 스튜디오가 열려요", where: "물어볼 것이 생기면 여기에 나와요. 권한과 설치는 Claude Code에서 물어요.",
   auto: "알아서 정하기", or: "사진에서 눌러도 돼요.", heroField: "사진 속 다른 것이면 적어 주세요", use: "이대로 하기", useNote: "이대로, 적은 내용도 함께", mine: w => `추천: ${w}`, motionField: "계획에 덧붙일 말이나 다른 움직임을 적어 주세요", sendOwn: "다른 움직임으로 보내기", beats: { start: "시작", move: "이동", event: "사건" },
@@ -15,7 +15,7 @@ const F = ko ? {
 } : {
   name: "New project", ask: "What should happen in the video?", tip: "Leave it empty and the AI suggests a few motions.", ideas: ["Slow and quiet", "Weather changes", "Lights come on"], field: "Describe what you want to see",
   keeps: "The photo stays on this computer, without its location data. Claude Code reads it to build the scene.", other: "Other photo", start: "Start", starting: "Starting…",
-  sent: "Photo sent", said: "Answer sent", waits: "Waiting for Claude Code to take it", reading: "Reading the photo and planning motions", building: "Build the scene", changing: "Change the scene", comparing: "Compare with the photo", drawing: "Draw the first frames", part: d => `${d.done} of ${d.of}`, opening: "Getting the studio ready",
+  sent: "Photo sent", said: "Answer sent", waits: "Waiting for Claude Code to take it", reading: "Reading the photo and planning motions", building: "Build the scene", changing: "Change the scene", comparing: "Compare with the photo", drawing: "Draw the first frames", part: d => `${d.done} of ${d.of}`, opening: "Getting the studio ready", behind: { previz: "Making the motion preview in the background", test: "Drawing the first frames in the background" },
   soFar: { color: "The scene so far", clay: "The scene so far, without colors", frame: "Test frame" }, addField: "Add something while it is being made", earlier: n => `${n} earlier ${n === 1 ? "step" : "steps"}`, way: "The motion you chose, roughly",
   nextPlan: "Choose the motion", nextFrames: "Review the first frames", nextStudio: "The studio opens here", where: "Questions show up here. Permissions and setup are asked in Claude Code.",
   auto: "Just decide", or: "Or click it in the photo.", heroField: "Something else in the photo?", use: "Use this plan", useNote: "Use this plan, with your note", mine: w => `My pick: ${w}`, motionField: "Add a note to the plan, or describe another motion", sendOwn: "Send as another motion", beats: { start: "Start", move: "Move", event: "Event" },
@@ -80,7 +80,7 @@ function after(s) {
   const name = s.title || F.name; $("firsthead").textContent = $("projname").textContent = name; document.title = (s.ask ? "(1) " : "") + name + " – Studio";
   $("going").hidden = false; const open = [...$("folds").children].map(d => d.open); $("folds").replaceChildren(...record.folds(s.record)); open.forEach((o, i) => { if ($("folds").children[i]) $("folds").children[i].open = o; });
   if (s.ask?.id !== asked?.id) {
-    asked = s.ask; mine = {}; const typed = wish.value; wish.value = ""; seenId = ""; $("stage").replaceChildren(); $("low").replaceChildren();
+    asked = s.ask; mine = {}; const typed = wish.value; wish.value = ""; seenId = ""; clip.drop(); $("stage").replaceChildren(); $("low").replaceChildren();
     if (asked) { const kept = JSON.parse(sessionStorage.getItem("studio-ask") || "[]"); mine = kept[0] === project && kept[1] === asked.id ? kept[2] : { choice: asked.pick, shape: asked.shape, seconds: asked.seconds, loop: asked.loop, frame: asked.show, text: typed }; wish.value = mine.text || ""; }
     $("stage").className = asked?.kind || "making"; if (!asked) $("stage").append(pic);
   }
@@ -108,9 +108,9 @@ function stages(s) {
   }), li("", build ? F.nextFrames : last.kind === "frames" ? F.nextStudio : F.nextPlan)];
 }
 function doing() {
-  const said = (now.making?.stages || []).map((x, i) => ({ kind: "text", id: "s" + i, part: 0, at: x.at, text: x.text })), since = asked ? now.record.findLast(r => r.kind !== "wish")?.time || 0 : last.time || 0;
-  const mineNow = [...steps, ...said].filter(x => x.at > since - 1).sort((a, b) => a.at - b.at), key = [seq, said.length, asked?.id, now.read, since, now.record.length].join(); if (key === drawn) return trace.tick(); drawn = key;
-  const items = trace.join(mineNow), box = $("told"), low = box.scrollHeight - box.scrollTop - box.clientHeight < 60, all = trace.work(items, { key: "f", going: !asked && now.read && items.length > 0, code: "scene.py", empty: "" });
+  const b = now.making?.behind, behind = b ? F.behind[b.kind] + (b.of ? ", " + F.part(b) : "") : "", said = (now.making?.stages || []).map((x, i) => ({ kind: "text", id: "s" + i, part: 0, at: x.at, text: x.text })), since = asked ? now.record.findLast(r => r.kind !== "wish")?.time || 0 : last.time || 0;
+  const mineNow = [...steps, ...said].filter(x => x.at > since - 1).sort((a, b) => a.at - b.at), key = [seq, said.length, asked?.id, now.read, since, now.record.length, behind].join(); if (key === drawn) return trace.tick(); drawn = key;
+  const items = trace.join(mineNow), box = $("told"), low = box.scrollHeight - box.scrollTop - box.clientHeight < 60, all = trace.work(items, { key: "f", going: !asked && now.read && items.length > 0, code: "scene.py", empty: "", behind });
   $("before").hidden = !asked || !all.length; $("doing").hidden = !!asked;
   if (asked) { $("before").firstElementChild.textContent = L.didAll(all.length); $("before").lastElementChild.replaceChildren(...all); return; }
   const old = all.length > 16 ? all.splice(0, all.length - 12) : [];
@@ -126,13 +126,15 @@ function making() {
   const tag = pic.querySelector("figcaption"); tag.hidden = !show && !alone; tag.textContent = show ? F.photo : F.way;
   if (!show) { $("low").hidden = true; return; }
   let img = $("seen"); if (!img) { img = make("img"); img.id = "seen"; img.alt = ""; img.addEventListener("load", fit); $("stage").append(fig(img, "")); }
-  img.nextSibling.textContent = show.kind === "stage" ? show.text : F.soFar[show.kind] + (show.second === undefined ? "" : ", " + F.s(show.second));
+  const cut = now.making.clip > (last.time || 0) ? now.making.clip : 0; if (cut && clip.key !== "made" + cut) held = "";
+  clip.moved = making; clip.set(img.parentNode, cut ? "made" + cut : "", { project }, show.second || 0);
+  img.nextSibling.textContent = clip.showing() ? C.rough : show.kind === "stage" ? show.text : F.soFar[show.kind] + (show.second === undefined ? "" : ", " + F.s(show.second));
   if (seenId !== show.id) { seenId = show.id; madeOf(show.id, false).then(u => { if (!u || seenId !== show.id || asked) return; img.src = u; img.animate?.([{ opacity: .25 }, { opacity: 1 }], 500); }); }
   $("low").hidden = strip.length < 2; const key = strip.map(p => p.id).join();
   if ($("low").dataset.of !== key || !$("low").children.length) {
-    $("low").className = "strip"; $("low").dataset.of = key; $("low").replaceChildren(...strip.map(p => { const b = make("button"), i = make("img"); b.type = "button"; b.dataset.id = p.id; i.alt = ""; b.title = p.text || F.soFar[p.kind]; madeOf(p.id, true).then(u => { if (u) i.src = u; }); i.addEventListener("load", inSight); b.append(i, make("span", "", p.second === undefined || p.run !== runs.at(-1) ? "" : F.s(p.second))); b.addEventListener("click", () => { held = p.id; making(); fit(); }); return b; }));
+    $("low").className = "strip"; $("low").dataset.of = key; $("low").replaceChildren(...strip.map(p => { const b = make("button"), i = make("img"); b.type = "button"; b.dataset.id = p.id; i.alt = ""; b.title = p.text || F.soFar[p.kind]; madeOf(p.id, true).then(u => { if (u) i.src = u; }); i.addEventListener("load", inSight); b.append(i, make("span", "", p.second === undefined || p.run !== runs.at(-1) ? "" : F.s(p.second))); b.addEventListener("click", () => { held = p.id; clip.still(); making(); fit(); }); return b; }));
   }
-  for (const b of $("low").children) b.setAttribute("aria-pressed", b.dataset.id === show.id);
+  for (const b of $("low").children) b.setAttribute("aria-pressed", !clip.showing() && b.dataset.id === show.id);
   inSight();
 }
 function inSight() { const a = $("low").querySelector("[aria-pressed=true]"), l = $("low"); if (a) l.scrollLeft = Math.max(0, a.offsetLeft - l.offsetLeft - (l.clientWidth - a.offsetWidth) / 2); }
@@ -176,15 +178,15 @@ function motion() {
 async function shotOf(f, small) { const k = [asked.id, f, small].join(); return shots[k] ||= api("/api/ask-picture", { project, ask: asked.id, frame: f, small }).then(b => URL.createObjectURL(b)).catch(() => { delete shots[k]; return ""; }); }
 function frames() {
   const m = asked.render && Math.round(asked.render / 60 / (asked.render > 5400 ? 10 : 1)) * (asked.render > 5400 ? 10 : 1), at = asked.frames.find(f => f.frame === mine.frame)?.at;
-  if (asked.made_up.length) $("asktext").textContent += "\n\n" + F.made;
+  $("asktext").textContent = asked.text + (asked.made_up.length ? "\n\n" + F.made : "");
   $("askq").hidden = false; $("askq").textContent = F.right; $("askhint").textContent = F.framesNext(m ? F.time(Math.floor(m / 60), m % 60) : "");
   $("askacts").replaceChildren(press(wish.value.trim() ? F.okNote : F.ok, () => answer({ ok: true }), true), press(F.change, () => wish.focus()));
   if (!$("stage").children.length) { const img = make("img"); img.id = "seen"; img.alt = ""; img.addEventListener("load", fit); $("stage").append(pic, fig(img, "")); }
-  const img = $("seen"), id = asked.id, f = mine.frame; img.nextSibling.textContent = `${F.version}, ${F.s(at)}`; shotOf(f, false).then(u => { if (u && asked?.id === id && mine.frame === f && img.src !== u) img.src = u; });
+  const img = $("seen"), id = asked.id, f = mine.frame, tag = img.nextSibling; clip.moved = frames; clip.set(img.parentNode, asked.clip ? "ask" + id : "", { project, ask: id }, at); tag.textContent = clip.showing() ? C.rough : `${F.version}, ${F.s(at)}`; shotOf(f, false).then(u => { if (u && asked?.id === id && mine.frame === f && img.src !== u) img.src = u; });
   if ($("low").className !== "strip" || !$("low").children.length || $("low").dataset.of) {
-    $("low").className = "strip"; delete $("low").dataset.of; $("low").replaceChildren(...asked.frames.map(f => { const b = make("button"), i = make("img"); b.type = "button"; b.dataset.frame = f.frame; i.alt = ""; shotOf(f.frame, true).then(u => { if (u) i.src = u; }); b.append(i, make("span", "", F.s(f.at))); b.addEventListener("click", () => { mine.frame = f.frame; store(); question(); }); return b; }));
+    $("low").className = "strip"; delete $("low").dataset.of; $("low").replaceChildren(...asked.frames.map(f => { const b = make("button"), i = make("img"); b.type = "button"; b.dataset.frame = f.frame; i.alt = ""; shotOf(f.frame, true).then(u => { if (u) i.src = u; }); b.append(i, make("span", "", F.s(f.at))); b.addEventListener("click", () => { mine.frame = f.frame; clip.still(); store(); question(); }); return b; }));
   }
-  for (const b of $("low").children) b.setAttribute("aria-pressed", +b.dataset.frame === mine.frame);
+  for (const b of $("low").children) b.setAttribute("aria-pressed", !clip.showing() && +b.dataset.frame === mine.frame);
 }
 
 function fit() {                                                 // pictures as large as the room allows, never cropped
@@ -196,7 +198,7 @@ function fit() {                                                 // pictures as 
     const words = Math.max(...plans.map(p => p.scrollHeight)), side = matchMedia("(max-width: 820px)").matches, h = side ? Math.min(150, 190 / ratio) : Math.min(wide / ratio, Math.max(120, H + 60 - words));      // side: the picture stands beside the words
     plans.forEach((p, i) => { size(p.firstChild, h * ratio, h); way(p.querySelector("svg"), asked.options[i].path, h * ratio, h); });
   } else if ($("seen")) {
-    const b = $("seen"), r2 = b?.naturalWidth / b?.naturalHeight || 9 / 16, h = Math.min(H, (W - 40) / (ratio + r2)); size(own, h * ratio, h); if (b) size(b, h * r2, h);
+    const b = $("seen"), r2 = b?.naturalWidth / b?.naturalHeight || 9 / 16, h = Math.min(H - (clip.bar ? 42 : 0), (W - 40) / (ratio + r2)); size(own, h * ratio, h); size(b, h * r2, h); if (clip.video) { size(clip.video, h * r2, h); clip.bar.style.width = Math.floor(h * r2) + "px"; }
   } else { const h = Math.min(H + 20, W / ratio); size(own, h * ratio, h); const svg = pic.querySelector("svg"); if (svg && now?.path) { size(svg, h * ratio, h); way(svg, now.path, h * ratio, h); } }
 }
 function way(svg, path, w, h) {                                  // a rough way over the photo, not a computed camera

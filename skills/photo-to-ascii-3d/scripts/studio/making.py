@@ -15,6 +15,7 @@ from studio import first, notes, session
 
 KINDS = (("color", "check.png"), ("clay", "clay.png"))
 RUN, MOST, SIDE = 12, 240, 1400                         # frames kept of one test, pictures of one project, pixels of the longer side
+ALIVE = 3 * 60                                          # seconds without a new file: nothing goes on behind a turn that ended
 QUIET = 15 * 60                                         # seconds without a new file: that test was broken off
 _lock = threading.Lock()
 
@@ -111,6 +112,54 @@ def drawing(home):
     return {"done": min(len(made), want["of"]), "of": want["of"]}
 
 
+def behind(home):
+    """{"kind", "done", "of"} of a run that goes on by itself now, else None: the agent may have ended its turn and wait for it."""
+    out = Path(home) / "out"
+    for kind, over in (("previz", "scene.mp4"), ("test", "ready")):
+        d = out / kind
+        want = notes._read(d / "wanted.json")
+        if not isinstance(want, dict) or (d / over).exists():
+            continue
+        raw, drawn = [*(d / "passes").glob("[0-9]*.exr")], [*(d / "frames").glob("[0-9]*.png")]
+        if time.time() - max(map(_stamp, [d / "wanted.json", *raw, *drawn])) / 1e9 > ALIVE:
+            continue
+        of = want.get("of") or _of(out, want.get("step"))
+        return {"kind": kind, "done": min((len(raw) + len(drawn)) // 2, of) if of else 0, "of": of}
+    return None
+
+
+def _of(out, step):
+    """How many pictures a preview has, going by the last test: its own list is written only at the end."""
+    try:
+        return -(-json.loads((out / "test" / "passes" / "meta.json").read_text(encoding="utf-8"))["render"]["frames"] // step)
+    except (OSError, ValueError, KeyError, TypeError, ZeroDivisionError):
+        return 0
+
+
+def clip(home):
+    """The rough video of run.py previz, once it is finished. None when scene.py was changed after it was begun."""
+    home = Path(home)
+    p, scene, passes = home / "out" / "previz" / "scene.mp4", home / "scene.py", home / "out" / "previz" / "passes"
+    begun = min(map(_stamp, passes.glob("[0-9]*.exr")), default=0) or _stamp(p)
+    if not p.is_file() or (p.parent / "seq").exists() or _stamp(scene) > begun:      # seq: ffmpeg is still at it
+        return None
+    return p
+
+
+def _clip_at(home):
+    p = clip(home)
+    return p and round(_stamp(p) / 1e9, 2)
+
+
+def clip_data(home, n=None):
+    """-> (mp4 bytes, kind): the one a question shows, or without n the newest"""
+    p = clip(home) if n is None else Path(home) / "out" / "studio" / "asks" / f"{n:04d}" / "clip.mp4" if type(n) is int else None
+    try:
+        return p.read_bytes(), "video/mp4"
+    except (OSError, AttributeError):
+        raise first.FirstError("bad-request", "clip") from None
+
+
 def state(home):
     """For the page: what was said with run.py studio-stage, every picture in order, and how far the test frames are."""
     gather(home)
@@ -118,7 +167,7 @@ def state(home):
     pictures = [{"id": f"m{e['n']}", "kind": e["kind"], "at": e["at"], **({"second": round((e["frame"] - 1) / fps, 2), "run": e["stamp"] // 1_000_000} if "frame" in e else {})} for e in known if not e.get("skip")]
     stages = [(n, s) for n, s in _stages(home)]
     pictures += [{"id": f"s{n}", "kind": "stage", "at": s["at"], "text": s["text"]} for n, s in stages if s.get("picture")]
-    return {"pictures": sorted(pictures, key=lambda p: p["at"]), "stages": [{"text": s["text"], "at": s["at"]} for _, s in stages], "drawing": drawing(home)}
+    return {"pictures": sorted(pictures, key=lambda p: p["at"]), "stages": [{"text": s["text"], "at": s["at"]} for _, s in stages], "drawing": drawing(home), "clip": _clip_at(home), "behind": behind(home)}
 
 
 def picture(home, name, small):

@@ -825,3 +825,19 @@ body.home { display: block; height: auto; min-height: 100%; padding: 0 20px 40px
 #before > div { margin-top: 9px; }
 #stages time, #stages small { margin-left: auto; color: var(--soft); font-size: 12.5px; font-weight: 400; font-variant-numeric: tabular-nums; }
 #seen { max-width: none; }
+
+/* the motion, played in the place of the large picture */
+#stage:has(.moves) { align-items: start; }
+.moves { position: relative; }
+.moves video { position: absolute; left: 0; top: 0; border-radius: 3px; background: #000; cursor: pointer; }
+.moves > * { grid-column: 1; }
+.moves #seen { grid-row: 1; }
+.playbig { grid-area: 1 / 1; place-self: center; z-index: 1; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--pearl); color: #17181b; box-shadow: var(--ball), 0 6px 24px rgb(0 0 0 / .5); }
+.playbig svg { width: 28px; height: 28px; margin-left: 2px; fill: currentColor; }
+.playbig:active { transform: translateY(1px); }
+.playbig.wait { opacity: .55; }
+.playbar { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--soft); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.playbar svg { fill: currentColor; stroke: none; }
+.playbar input { flex: 1; min-width: 0; }
+.playbar input:disabled { opacity: .5; cursor: default; }
+.playbar span { flex: none; }

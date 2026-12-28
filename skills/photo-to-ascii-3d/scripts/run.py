@@ -314,6 +314,8 @@ def main():
             import json
             pv = out / "previz"
             shutil.rmtree(pv, ignore_errors=True)
+            pv.mkdir(parents=True)
+            (pv / "wanted.json").write_text('{"step": %d}' % step)      # an open studio tells how far it is
             run_blender(venv, scene, ["--out", str(pv / "passes"), "--only", f"every:{step}", "--samples", samples])
             meta = json.loads((pv / "passes" / "meta.json").read_text())["render"]
             todo = list(range(1, meta["frames"] + 1, step))

@@ -12,7 +12,7 @@ import shutil
 import time
 from pathlib import Path
 
-from studio import film, first, notes, session
+from studio import film, first, making, notes, session
 
 KINDS = ("hero", "motion", "frames")
 SHAPES, LENGTHS = ("9:16", "1:1", "16:9"), (8, 12, 16)
@@ -145,9 +145,18 @@ def send(folder, source):
     at.mkdir(parents=True)
     for f, p in pictures.items():
         shutil.copyfile(p, at / f"{f:04d}.png")
+    moving = making.clip(home) if kind == "frames" else None
+    if kind == "frames":
+        for old in at.parent.glob("*/clip.mp4"):        # large, and only the open question plays one
+            old.unlink()
+        if moving:
+            shutil.copyfile(moving, at / "clip.mp4")
+        more["clip"] = bool(moving)
     notes._write(at / "ask.json", {**base, **more})
     notes.sign(home / "out")
     notes.sign(home.parent / notes.SIGNS)
+    if kind == "frames" and not moving:
+        print("without a video to play: there is no out/previz/scene.mp4 of scene.py as it is now. The user can judge the motion only from stills. Run `run.py previz scene.py --out out` and ask again.")
     print(f"question {n} is on the page. Do not go on with what it decides: wait for the answer with: run.py studio-wait {notes.whole(home / 'studio.json')}")
     return 0
 

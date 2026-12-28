@@ -162,7 +162,9 @@ your proposal; the user can change them:
   "pick": 0, "why": "it shows the depth best.", "shape": "9:16", "seconds": 16, "loop": false }
 ```
 
-**3. `frames`** (gate B), always, after `run.py test` and your own look at the frames. The pictures are taken from `out/test` and copied. `made_up` lists what the photo does not
+**3. `frames`** (gate B), always, after `run.py test` and your own look at the frames. Run `run.py previz scene.py --out out` before you ask, after the last change of
+`scene.py`: the page plays that rough video in the place of the large picture, and without it the user must judge a motion from stills (a preview older than `scene.py`
+is left out, and `studio-ask` says so). It takes a few minutes; it can be played as soon as it is finished, also before you ask. The pictures are taken from `out/test` and copied. `made_up` lists what the photo does not
 show and you built anyway, `doubt` what looks wrong to you. `frames` (numbers, up to 12) and `show` (the one shown large) may be left out:
 
 ```json
