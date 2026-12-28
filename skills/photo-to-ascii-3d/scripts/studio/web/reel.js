@@ -24,7 +24,7 @@ const reel = {
       const k = had || { solid, frames: new Map(), sharp: new Map(), space: null }; reel.kept.set(key, k); return Object.assign(k, { src: t.src, view: t.view, put: t.put });
     });
     for (const [key, t] of reel.kept) { if (reel.kept.size <= 6) break; if (!reel.tracks.includes(t)) { reel.kept.delete(key); for (const i of [...t.frames.values(), ...t.sharp.values()]) URL.revokeObjectURL(i.src); t.space?.gl.getExtension("WEBGL_lose_context")?.loseContext(); } }
-    reel.on = true; reel.count(); if (look.on) { $("sharp").hidden = true; look.turn++; clearTimeout(look.soon); }
+    reel.on = true; reel.count(); if (look.on) { $("sharp").hidden = true; look.turn++; clearTimeout(look.soon); coming(false); }
   },
   count() { reel.ready = [...reel.tracks[0].frames.keys()].filter(f => reel.tracks.every(t => t.frames.has(f))).sort((a, b) => a - b); },      // only moments that every side has
 

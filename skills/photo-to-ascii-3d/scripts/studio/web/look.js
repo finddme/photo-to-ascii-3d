@@ -152,7 +152,13 @@ function ascii(delay = 180) {
   if (reel.on && look.on) return reel.end();
   look.turn++; clearTimeout(look.soon);
   if (!look.still) $("ascii").classList.remove("on"); $("sharp").hidden = true;
-  if (look.on && look.mode === "ascii" && !look.playing) look.soon = setTimeout(() => shoot(look.turn, false), delay);
+  const due = look.on && look.mode === "ascii" && !look.playing; coming(due);
+  if (due) look.soon = setTimeout(() => shoot(look.turn, false), delay);
+}
+function coming(due) {                                          // 3D stands there while the characters are being drawn: say so when it takes longer than a moment
+  clearTimeout(look.telling); if (!due) { $("coming").hidden = true; return; }
+  const say = () => { $("coming").textContent = look.tool === "box" ? T.comingBox : T.coming; $("coming").hidden = !look.on || $("ascii").classList.contains("on"); };
+  if ($("coming").hidden) look.telling = setTimeout(say, 500); else say();
 }
 function viewNow() {                                             // this camera, the way the server asks for it
   const s = S(), cv = $("gl"), want = Math.min(40000, state.grid[0] * state.grid[1]), [cw, ch] = state.cell, ratio = cv.clientWidth / cv.clientHeight;
@@ -163,7 +169,7 @@ async function shoot(turn, fine) {
   if (turn !== look.turn || !S()?.head) return;
   if (look.shooting) { look.soon = setTimeout(() => shoot(turn, fine), 60); return; }
   look.shooting = true;
-  if (!fine) { $("sharp").hidden = false; $("sharp").textContent = T.drawing; }
+  if (!fine && $("ascii").classList.contains("on")) { $("sharp").hidden = false; $("sharp").textContent = T.drawing; }
   try {
     const view = { ...viewNow(), fine };
     const blob = await api("/api/look", { ...memo.of(), frame: look.when, view });
@@ -171,13 +177,13 @@ async function shoot(turn, fine) {
       const old = look.last; look.last = URL.createObjectURL(blob); $("ascii").src = look.last;
       await $("ascii").decode().catch(() => {}); if (old) URL.revokeObjectURL(old);
       if (turn === look.turn) {
-        $("ascii").classList.add("on"); place(); note("look", "");
+        $("ascii").classList.add("on"); coming(false); place(); note("look", "");
         const off = blob.info.off.filter(k => T.effects[k]).map(k => T.effects[k]);
         $("sharp").hidden = false; $("sharp").textContent = [fine ? T.sharp : T.rough, blob.info.empty > .5 && !look.own ? T.void(Math.round(blob.info.empty * 100)) : "", off.length ? T.without + off.join(", ") : ""].filter(Boolean).join(" ");
         if (!fine) look.soon = setTimeout(() => shoot(turn, true), 250);
       }
     }
-  } catch (e) { $("sharp").hidden = true; note("look", e.code ? say(e) : ""); }
+  } catch (e) { $("sharp").hidden = true; if (turn === look.turn) coming(false); note("look", e.code ? say(e) : ""); }
   look.shooting = false;
 }
 
@@ -273,7 +279,12 @@ function shortcut(key) {                                        // keys that wor
 function toggle() { if (look.on && (look.mode === "solid" || way.on)) { memo.close(); return play(); } if (!reel.asked()) memo.close(); reel.toggle(); }      // in the way it is shown: solid, or as characters (reel.js)
 async function box() {                                          // draw a box: on the video when that is on the screen, else on the free view
   if (look.on && look.tool === "box") { pickTool("orbit"); return unbox(); }
-  memo.close(); play(false); if (memo.at === "camera") await memo.side("wishes"); look.came = !look.on; if (!look.on) { await tab(true); if (!S()?.head) return; modeOf("ascii"); }
+  memo.close(); play(false); if (memo.at === "camera") await memo.side("wishes"); look.came = !look.on;
+  if (!look.on) {
+    const same = !reel.on && url.now && pictured.frame === frame;      // the picture that is on the screen stays there: no 3D in between
+    if (same) { look.still = true; look.mode = "ascii"; $("ascii").src = url.now; $("ascii").classList.add("on"); await $("ascii").decode().catch(() => {}); }
+    try { await tab(true); if (!S()?.head) return; modeOf("ascii"); } finally { look.still = false; }
+  }
   pickTool("box"); memo.side("wishes"); if (innerWidth <= 820) $("port").scrollIntoView({ block: "start", behavior: "smooth" });      // there the picture stands above the chat
 }
 
@@ -295,7 +306,7 @@ async function tab(on, trial) {
   play(false); if (on) look.own = true; look.on = on; document.body.classList.toggle("looking", on);
   $("panes").hidden = $("dock").hidden = on; $("space").hidden = !on; if (!on) look.slim = false; bar();
   keys(); facts(); if (!trial) memo.close(true); memo.show();
-  if (!on) { way.off(); pickTool("orbit"); memo.leave(); $("picked").hidden = true; look.turn++; clearTimeout(look.soon); $("film").hidden = false; moment(look.when); layout(); if (pictured.frame !== frame) late("now", T.drawing1); draw(); return; }
+  if (!on) { way.off(); pickTool("orbit"); memo.leave(); $("picked").hidden = true; look.turn++; clearTimeout(look.soon); coming(false); $("film").hidden = false; moment(look.when); layout(); if (pictured.frame !== frame) late("now", T.drawing1); draw(); return; }
   if (!glReady()) { cover(T.noGL); return; }
   if (look.busy) cover(T.opening);                                // it is being fetched already
   look.when = frame; clock(frame); marks0(); await fetchSpace(); ascii(0);
@@ -309,7 +320,7 @@ function modeOf(m) { look.mode = m; bar(); ascii(0); }
 
 /* ---- wiring ---- */
 
-function pickTool(t) { look.tool = t; hint(t === "box" ? T.boxHint : ""); if (t === "box") { memo.close(); memo.leave(); } $("boxtool").setAttribute("aria-pressed", t === "box"); $("space").classList.toggle("boxing", t === "box"); }
+function pickTool(t) { look.tool = t; if (!$("coming").hidden) coming(true); hint(t === "box" ? T.boxHint : ""); if (t === "box") { memo.close(); memo.leave(); } $("boxtool").setAttribute("aria-pressed", t === "box"); $("space").classList.toggle("boxing", t === "box"); }
 (() => {
   const gl = $("space"), radio = (box, list, attr, act) => $(box).replaceChildren(...list.map(([v, t]) => { const b = make("button", "", t); b.type = "button"; b.dataset[attr] = v; b.setAttribute("role", "radio"); b.addEventListener("click", () => act(v)); return b; }));
   radio("cams", Object.entries(T.cams), "cam", cam); for (const b of $("cams").children) b.title = T.camTip[b.dataset.cam];
