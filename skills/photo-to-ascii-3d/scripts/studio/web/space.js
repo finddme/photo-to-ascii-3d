@@ -136,12 +136,12 @@ class Space {
 
   /* world box of every object, of the whole scene, and the big flat ones (walls, ceilings) that can stand in the way */
   measure() {
-    const n = this.head.members.length, b = this.box = new Float32Array(n * 6), all = this.all = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
+    const n = this.head.members.length, b = this.box = new Float32Array(n * 6), all = this.all = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9], sky = new Set(this.head.sky); this.deep = 0;      // the sky does not count: one would look at it from outside
     for (const [x0, y0, z0, x1, y1, z1, first, count] of this.head.boxes) for (let i = first; i < first + count; i++) for (let r = 0; r < 3; r++) {
       const m = i * 12 + r * 4, p = this.place, cx = p[m] * (x0 + x1) / 2 + p[m + 1] * (y0 + y1) / 2 + p[m + 2] * (z0 + z1) / 2 + p[m + 3];
       const h = (Math.abs(p[m]) * (x1 - x0) + Math.abs(p[m + 1]) * (y1 - y0) + Math.abs(p[m + 2]) * (z1 - z0)) / 2;
       b[i * 6 + r] = cx - h; b[i * 6 + 3 + r] = cx + h;
-      if (!this.off[i]) { all[r] = Math.min(all[r], cx - h); all[r + 3] = Math.max(all[r + 3], cx + h); }
+      if (sky.has(i)) this.deep = Math.max(this.deep, 2 * h); else if (!this.off[i]) { all[r] = Math.min(all[r], cx - h); all[r + 3] = Math.max(all[r + 3], cx + h); }
     }
     const size = [0, 1, 2].map(r => Math.max(1e-6, all[r + 3] - all[r])), wide = Math.max(...size);
     this.size = wide; this.walls = [];
@@ -186,7 +186,7 @@ class Space {
   /* `frame` [x, y, w, h] in canvas pixels is where `tan` and `shift` apply; the rest of the canvas sees further out */
   matrix(w, h) {
     const { ahead, right, up } = this.axes(), e = this.eye, [fx, fy, fw, fh] = this.frame || [0, 0, w, h], [sx, sy] = this.shift || [0, 0];
-    const near = Math.max(.01, Math.min(this.dist * .02, .2)), far = Math.max(this.size * 12, 50), k = 1 / this.tan * fh / h;
+    const near = Math.max(.01, Math.min(this.dist * .02, .2)), far = Math.max(this.size * 12, this.deep * 1.5, 50), k = 1 / this.tan * fh / h;
     const ox = (2 * (fx + fw / 2) / w - 1) - 2 * sx * fh / w, oy = (1 - 2 * (fy + fh / 2) / h) - 2 * sy * fh / h;   // where the camera's middle lands
     const A = -(far + near) / (far - near), B = -2 * far * near / (far - near), kx = k * h / w, d = v => -V.dot(v, e);
     const r0 = [...right, d(right)], r1 = [...up, d(up)], r2 = [...ahead, d(ahead)];           // r2 = depth ahead

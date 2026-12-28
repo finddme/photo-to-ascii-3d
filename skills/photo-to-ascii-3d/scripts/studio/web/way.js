@@ -41,7 +41,7 @@ const way = {
   dist(c, seen) {                                               // how far ahead the thing is that it looks at
     const t = state.look.target; if (t) return Math.max(.3, V.dot(V.sub(t, c.eye), V.unit(V.turn(c.quat, way.middle(c)))));
     if (seen) return seen;
-    const all = S().head.path.map(p => p.dist).filter(Boolean).sort((a, b) => a - b); return all[all.length >> 1] || 5;
+    const all = S().head.path.map(p => p.dist).filter(Boolean).sort((a, b) => a - b); return all[all.length >> 1] || V.len(V.sub(S().head.target, S().head.camera.eye)) || 5;
   },
   base(f) {                                                     // the camera of the code at a frame, between the moments that are known
     const p = S().head.path, i = Math.min(p.length - 2, Math.max(0, p.findLastIndex(q => q.frame <= f))), a = p[i], b = p[i + 1] || a, k = b.frame > a.frame ? (f - a.frame) / (b.frame - a.frame) : 0, mix = (x, y) => x + (y - x) * k;

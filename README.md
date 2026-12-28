@@ -209,7 +209,7 @@ add something at any time. Your decisions stay listed there, and the
 project turns into the studio once you approve the first frames. The photo is copied into the new
 project without its location and camera data.
 
-The picture is either the *Video* or *Explore*: go round the scene from any
+The picture is either the *Video* or *Free view*: go round the scene from any
 side and at any moment, as solid shapes drawn by the browser, or as characters,
 drawn by Blender once the camera rests. Beside it, in a panel you can make wider or
 narrower by its edge, are four tabs:

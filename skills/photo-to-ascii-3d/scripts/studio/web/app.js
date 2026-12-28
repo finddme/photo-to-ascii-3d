@@ -1,7 +1,7 @@
 "use strict";
 const KO = {
   lead: "에이전트가 고른 값이에요. 움직이면 바로 보이고, 저장하면 장면에 반영돼요.",
-  views: { now: "끄기", photo: "원본", side: "저장본", wipe: "겹쳐 보기" }, view: "비교", cams: { video: "영상", free: "둘러보기" }, camTip: { video: "영상에 나오는 화면 (0)", free: "장면을 자유롭게 둘러보기 (0)" }, modes: { ascii: "ASCII", solid: "3D" },
+  views: { now: "끄기", photo: "원본", side: "저장본", wipe: "겹쳐 보기" }, view: "비교", cams: { video: "영상", free: "자유 시점" }, camTip: { video: "영상에 나오는 화면 (0)", free: "카메라를 직접 움직여 장면 보기 (0)" }, modes: { ascii: "ASCII", solid: "3D" },
   now: "현재", saved: "저장본", photo: "원본",
   undoAll: "모두 초기화", undo: "실행 취소", redo: "다시 실행", undoOne: "저장된 값으로", save: "저장", saving: "저장하는 중…", nothing: "변경 사항 없음",
   count: n => `변경 사항 ${n}개`, fit: "맞춤", zoomIn: "확대", zoomOut: "축소", real: "실제 크기로",
@@ -10,7 +10,7 @@ const KO = {
   reloaded: "에이전트가 새 장면을 올렸어요.", dropped: "없어진 값: ",
   "no-blender": "Blender를 찾지 못해 장면을 열 수 없어요.", "other-file": "다른 파일이 불러 쓰는 값이라 여기서는 바꿀 수 없어요: ", "needs-full": "잔상은 앞 장면들이 있어야 보여요. 전체 렌더를 하면 움직일 수 있어요.",
   blender: "Blender가 멈췄어요: ", slow: "장면을 다시 만들어 보여 줘요. 몇 초 걸려요.", building: "Blender가 장면을 다시 만드는 중이에요…",
-  zoomHint: "휠로 확대", tune: "조절", around: "둘러보기", solid: "입체", opening: "Blender로 장면을 여는 중이에요…", retry: "다시 시도", noGL: "이 브라우저에서는 3D를 그릴 수 없어요. 하드웨어 가속을 켜 주세요.",
+  zoomHint: "휠로 확대", tune: "조절", around: "자유 시점", solid: "입체", opening: "Blender로 장면을 여는 중이에요…", retry: "다시 시도", noGL: "이 브라우저에서는 3D를 그릴 수 없어요. 하드웨어 가속을 켜 주세요.",
  
   sides: { values: "조절", camera: "카메라", wishes: "대화", found: "AI 리뷰" }, mend: "영역 선택", mendHere: "수정 요청", memoHead: "선택 항목", memoLead: "영역 안의 주요 물체예요. 화면이나 장면 목록에서 눌러 추가할 수 있어요.", memoEmpty: "빈 영역이에요. 여기에 만들 것을 적어 주세요.", memoAsk: "어떻게 바꿀까요? 예: 선물을 더 크게",
   send: "보내기", sending: "보내는 중…", drop: "취소", withdraw: "요청 취소", deaf: "연결된 에이전트가 없어요. Claude Code에 “스튜디오 이어서 봐 줘”라고 말하면 이어져요.",
@@ -51,12 +51,12 @@ const KO = {
   "no-passes": "시험 프레임이 아직 없어요.", "bad-photo": "사진을 열 수 없어요: ", manifest: "studio.json을 읽지 못해 이전 상태를 보여 주고 있어요: ",
   token: "스튜디오에 연결하지 못했어요. 이 창을 새로고침해 주세요.", offline: "스튜디오가 꺼져 있어요. 다시 켜면 이 창에서 이어서 쓸 수 있고, 바꾸던 값도 남아 있어요.", other: "문제가 생겼어요: ",
   time: "시간", sec: "초", divider: "비교 경계",
-  keys: [["휠", "확대"], ["끌기", "이동"], ["1–4", "비교 전환"], [", .", "이전·다음 순간"], ["Space", "재생"], ["Ctrl Z", "실행 취소"], ["0", "영상·둘러보기"], ["Z", "ASCII·3D"], ["B", "영역 선택"], ["Ctrl S", "저장"]],
-  lookKeys: [["끌기", "회전"], ["오른쪽 끌기", "이동"], ["휠", "확대"], ["Alt 끌기", "시선 돌리기"], ["W A S D", "걷기"], ["1–6", "앞·뒤·옆·위·아래"], ["F", "선택 확대, 없으면 전체"], ["0", "영상·둘러보기"], ["Z", "ASCII·3D"], ["B", "영역 선택"], ["Ctrl S", "저장"]],
+  keys: [["휠", "확대"], ["끌기", "이동"], ["1–4", "비교 전환"], [", .", "이전·다음 순간"], ["Space", "재생"], ["Ctrl Z", "실행 취소"], ["0", "영상·자유 시점"], ["Z", "ASCII·3D"], ["B", "영역 선택"], ["Ctrl S", "저장"]],
+  lookKeys: [["끌기", "회전"], ["오른쪽 끌기", "이동"], ["휠", "확대"], ["Alt 끌기", "시선 돌리기"], ["W A S D", "걷기"], ["1–6", "앞·뒤·옆·위·아래"], ["F", "선택 확대, 없으면 전체"], ["0", "영상·자유 시점"], ["Z", "ASCII·3D"], ["B", "영역 선택"], ["Ctrl S", "저장"]],
 };
 const EN = {
   lead: "Your agent picked these values. Move them to preview, then save to keep them.",
-  views: { now: "Off", photo: "Original", side: "Saved", wipe: "Overlay" }, view: "Compare", cams: { video: "Video", free: "Explore" }, camTip: { video: "What the video shows (0)", free: "Look around the scene freely (0)" }, modes: { ascii: "ASCII", solid: "3D" },
+  views: { now: "Off", photo: "Original", side: "Saved", wipe: "Overlay" }, view: "Compare", cams: { video: "Video", free: "Free view" }, camTip: { video: "What the video shows (0)", free: "Move the camera yourself (0)" }, modes: { ascii: "ASCII", solid: "3D" },
   now: "Current", saved: "Saved", photo: "Original photo",
   undoAll: "Reset all", undo: "Undo", redo: "Redo", undoOne: "Back to the saved value", save: "Save", saving: "Saving…", nothing: "No changes",
   count: n => `${n} unsaved ${n === 1 ? "change" : "changes"}`, fit: "Fit", zoomIn: "Zoom in", zoomOut: "Zoom out", real: "Show at actual size",
@@ -65,7 +65,7 @@ const EN = {
   reloaded: "Your agent loaded a new version of the scene.", dropped: "No longer here: ",
   "no-blender": "Blender was not found, so the scene cannot be opened.", "other-file": "Another file uses this value, so it cannot be changed here: ", "needs-full": "A trail needs the frames before it. It can be moved after a full render.",
   blender: "Blender stopped: ", slow: "Rebuilds the scene, which takes a few seconds.", building: "Rebuilding the scene in Blender…",
-  zoomHint: "Wheel to zoom", tune: "Tune", around: "Look around", solid: "Solid", opening: "Opening the scene in Blender…", retry: "Try again", noGL: "This browser cannot draw 3D. Turn on hardware acceleration.",
+  zoomHint: "Wheel to zoom", tune: "Tune", around: "Free view", solid: "Solid", opening: "Opening the scene in Blender…", retry: "Try again", noGL: "This browser cannot draw 3D. Turn on hardware acceleration.",
  
   sides: { values: "Adjust", camera: "Camera", wishes: "Chat", found: "AI Review" }, mend: "Select area", mendHere: "Request change", memoHead: "Selection", memoLead: "The main objects inside the area. Click more in the picture or the scene list to add them.", memoEmpty: "This area is empty. Describe what to build here.", memoAsk: "How should it change? For example: make the presents bigger",
   send: "Send", sending: "Sending…", drop: "Cancel", withdraw: "Cancel request", deaf: "Your agent is not connected. Tell Claude Code “keep watching the studio” and it will pick this up.",
@@ -106,8 +106,8 @@ const EN = {
   "no-passes": "There are no test frames yet.", "bad-photo": "The photo cannot be opened: ", manifest: "studio.json could not be read, showing the previous state: ",
   token: "Could not connect to the studio. Reload this window.", offline: "The studio is not running. Start it again and carry on in this window; your values are still here.", other: "Something went wrong: ",
   time: "Time", sec: " s", divider: "Comparison edge",
-  keys: [["Wheel", "zoom"], ["Drag", "move"], ["1–4", "compare"], [", .", "previous / next moment"], ["Space", "play"], ["Ctrl Z", "undo"], ["0", "switch Video / Explore"], ["Z", "switch ASCII / 3D"], ["B", "select area"], ["Ctrl S", "save"]],
-  lookKeys: [["Drag", "orbit"], ["Right drag", "move"], ["Wheel", "zoom"], ["Alt drag", "turn"], ["W A S D", "walk"], ["1–6", "sides"], ["F", "zoom to selection"], ["0", "switch Video / Explore"], ["Z", "switch ASCII / 3D"], ["B", "select area"], ["Ctrl S", "save"]],
+  keys: [["Wheel", "zoom"], ["Drag", "move"], ["1–4", "compare"], [", .", "previous / next moment"], ["Space", "play"], ["Ctrl Z", "undo"], ["0", "switch Video / Free view"], ["Z", "switch ASCII / 3D"], ["B", "select area"], ["Ctrl S", "save"]],
+  lookKeys: [["Drag", "orbit"], ["Right drag", "move"], ["Wheel", "zoom"], ["Alt drag", "turn"], ["W A S D", "walk"], ["1–6", "sides"], ["F", "zoom to selection"], ["0", "switch Video / Free view"], ["Z", "switch ASCII / 3D"], ["B", "select area"], ["Ctrl S", "save"]],
 };
 const T = ko ? KO : EN;      // the studio's own words. What the agent writes is in the language the user writes in
 const letter = e => /^[ -~]+$/.test(e.key) && e.key !== "Process" || !/^Key[A-Z]$/.test(e.code) ? e.key.toLowerCase() : e.code[3].toLowerCase();   // the same keys while typing Korean
