@@ -20,6 +20,8 @@ is nearer, and only where it is brighter than what is there.
 | `loop` | true | whether the video is meant to loop |
 | `crease` | 0.90 | normal-change threshold for crease lines; -2 turns creases off |
 | `glint_at` | 4.0 | Glossy-pass value above which a cell becomes a `*` highlight |
+| `glow` | 0 | how strongly bright things light the empty air around them, drawn as sparse letters: fireworks, lamps in mist. 0 = off, 0.9 = a sky full of light |
+| `glow_size` | 60 | how far that light reaches, in pixels of the video |
 | `exposure`, `gamma`, `floor` | 2.6, 0.62, 0.26 | brightness mapping; below `floor` surfaces are drawn sparsely |
 
 The defaults were tuned on night scenes, where empty background is black.

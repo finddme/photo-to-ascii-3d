@@ -8,7 +8,7 @@ import hashlib
 import sys
 
 INSTANT = {"exposure", "gamma", "floor", "saturation", "edge_min", "crease_min", "crease", "gap", "gap_rel", "glint_at",
-           "fog", "dust", "reveal", "fade_out", "trail"}
+           "fog", "dust", "reveal", "fade_out", "trail", "glow", "glow_size"}
 OVERLAYS = {"emitters", "lines", "dust_color"}          # their numbers are instant too
 WHOLE = {"dust", "n"}                                   # counts: the converter needs whole numbers
 

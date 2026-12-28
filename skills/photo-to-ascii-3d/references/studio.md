@@ -76,7 +76,7 @@ side by side or asks for the list, and the form with one project otherwise.
 - Paths stay inside the folder of `studio.json`. `photo` is optional.
 - `target`, shown at once: `RENDER.` + `exposure` `gamma` `floor` `saturation`
   `edge_min` `crease_min` `crease` `gap` `gap_rel` `glint_at` `fog` `dust`
-  `reveal` `fade_out`, numbers in `RENDER.emitters.0.…` and `RENDER.lines.…`,
+  `reveal` `fade_out` `glow` `glow_size`, numbers in `RENDER.emitters.0.…` and `RENDER.lines.…`,
   and `trail` (after a full render only).
 - `target`, shown after a few seconds because Blender builds the scene again:
   a constant at the left edge of `scene.py` (`NEEDLE_GLOW`, or a colour

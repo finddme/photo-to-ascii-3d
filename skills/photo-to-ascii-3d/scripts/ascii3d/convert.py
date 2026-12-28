@@ -31,8 +31,10 @@ FILL = np.array([[AT[c] for c in p] for p in POOLS])
 LUMA = np.array([0.2126, 0.7152, 0.0722], np.float32)
 DEFAULT = {"exposure": 2.6, "gamma": 0.62, "floor": 0.26, "edge_min": 0.82, "crease_min": 0.5, "glint_at": 4.0,
            "saturation": 1.0, "fog": 0, "dust": 0, "reveal": 0, "fade_out": 0, "loop": True, "trail": 0.45,
-           "gap": 0.04, "gap_rel": 0.03, "crease": 0.90, "font_px": 10, "dust_color": [0.5, 0.54, 0.72]}
+           "gap": 0.04, "gap_rel": 0.03, "crease": 0.90, "font_px": 10, "dust_color": [0.5, 0.54, 0.72], "glow": 0, "glow_size": 60}
 # dust: faint twinkling dots in empty background cells (a night sky). Off by default; night scenes set 60 to 90.
+# glow: how strongly bright things light the empty air around them (fireworks, lamps in mist): 0 off, 1 strong;
+# glow_size: how far that reaches, in pixels of the video.
 
 
 def smooth(x):
@@ -317,9 +319,35 @@ class Converter:
                     if 0 <= yy < rows and 0 <= xx < cols and lum[yy, xx] < fade:
                         char[yy, xx], lum[yy, xx], col[yy, xx] = AT[ch], fade, 1.0
 
+        if cfg["glow"]:
+            char, lum, col = self.spill(char, lum, col, c, body)
+
         if cfg["fade_out"]:
             lum = lum * (1 - smooth((t - (self.length - cfg["fade_out"])) / cfg["fade_out"]))
         return char, lum.astype(np.float32), col.astype(np.float32), depth
+
+    def soft(self, a, radius):
+        """Gaussian blur of a grid of cells, radius in pixels; beyond the border it is dark."""
+        py, px = (int(3 * radius / n) + 1 for n in (self.ch, self.cw))
+        a = np.pad(a, [(0, py), (0, px), (0, 0)])
+        fy, fx = np.fft.fftfreq(a.shape[0], self.ch)[:, None], np.fft.rfftfreq(a.shape[1], self.cw)
+        k = np.exp(-2 * (np.pi * radius) ** 2 * (fy ** 2 + fx ** 2))[..., None]
+        return np.fft.irfft2(np.fft.rfft2(a, axes=(0, 1)) * k, a.shape[:2], axes=(0, 1))[:self.rows, :self.cols]
+
+    def spill(self, char, lum, col, c, body):
+        """Light spreads into the air: near a bright thing dense letters, farther out fewer and dimmer ones."""
+        cfg, size = self.c, self.c["glow_size"]
+        light = c["tone"] * (np.minimum(c["lum"] / cfg["exposure"], 12) * c["cov"] * body)[..., None]
+        air = np.maximum(sum(w * self.soft(light, size * r) for w, r in ((0.35, 0.25), (0.45, 1), (0.6, 3))), 0)
+        top = air.max(-1)
+        glow = 0.52 * (1 - np.exp(-cfg["glow"] * top ** 0.7))         # always dimmer than what gives the light, never a white sheet
+        tone = air / np.maximum(top, 1e-6)[..., None]
+        grain = self.order[::-1, ::-1]                               # letters of two pools mix where one turns into the next: no contour
+        level = np.clip((glow * 4.2 + grain - 0.75).astype(int), 0, 2)
+        weak = (glow > lum) & (self.order < np.clip(glow / 0.4, 0, 1) ** 0.8)       # fewer letters where the light runs out
+        char = np.where(weak, FILL[level, self.hash], char)
+        col = np.where(weak[..., None], tone, col)
+        return char, np.where(weak, glow, np.minimum(lum + 0.35 * glow * (lum > 0), 1.2)), col
 
     # 5. Picture
 
@@ -337,6 +365,8 @@ class Converter:
     def finish(self, img):
         """Bloom, then 8 bits: the last step of every frame."""
         img = img + 0.7 * self.blur(img, 4, 1.4) + 0.45 * self.blur(img, 8, 3.0)
+        if self.c["glow"]:
+            img = img + self.c["glow"] * 0.9 * self.blur(img, 8, self.c["glow_size"] / 8)
         return (np.clip(img, 0, 1) * 255).astype(np.uint8)
 
 
