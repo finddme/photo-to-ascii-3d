@@ -36,6 +36,7 @@ class Blender:
         self.exe, self.hook = exe, Path(hook)
         self.process = self.key = self.dir = None
         self.hello, self._past = {}, None
+        self.drawn = None, None, None                   # the last picture: what was asked, its channels, the answer
 
     def open(self, key, source, scene):
         """Have the code `source` of the file `scene` built and waiting. `key` tells whether it is the same scene.
@@ -43,7 +44,7 @@ class Blender:
         if self.process and self.process.poll() is None and self.key == key:
             return False
         self.close()
-        self._past = None
+        self._past, self.drawn = None, (None, None, None)
         self.dir = Path(tempfile.mkdtemp(prefix="studio-"))
         code = self.dir / "scene.py"
         code.write_text(source, encoding="utf-8")

@@ -131,7 +131,7 @@ def summary(out, n, seen=None):
     since = max((redo or note)["event"], said[-1]["event"] if said else 0)
     fresh = [s for s in steps or [] if s["event"] == since]
     status = {"reverted": "declined"}.get(end["verdict"], end["verdict"]) if end else "replied" if reply else "working" if fresh else "read" if since < seen else "sent"
-    return {k: note.get(k) for k in ("id", "text", "frame", "view", "box", "at")} | {
+    return {k: note.get(k) for k in ("id", "text", "review", "frame", "view", "box", "at")} | {
         "parts": [p["label"] for p in note["parts"]], "status": status, "again": redo and redo["event"] >= since and redo["why"],
         "talk": talk(d, note, said, reply),
         "reply": reply and reply["text"], "changed": bool(reply and reply["changed"]), "replied": reply and reply["at"],
@@ -419,6 +419,10 @@ def _told(out, path, written, e):
         note["edit"] = {p.name.replace("__", "/"): str(p) for p in sorted((d / "draft").glob("*"))}
         note.pop("time", None)
         said, reply = _read(d / "said.json") or [], _read(d / "reply.json")
+        if note.pop("review", None):
+            from studio import review
+            e["then"] += " The user goes on about a review of yours (`review`). When they only ask something, answer with studio-reply and change nothing."
+            note["review"] = review.about(out, _read(d / "note.json")["review"])
         if said:
             note["said"] = [{"who": t["who"], "text": t["text"]} for t in talk(d, note, said, reply)]
             note["text"] = said[-1]["text"]

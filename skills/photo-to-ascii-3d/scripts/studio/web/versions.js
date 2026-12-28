@@ -78,7 +78,8 @@ const vers = {
       const acts = make("div", "acts"), more = acts;
       if (!v.same) acts.append(link("", vers.busy === v.id ? T.verOpening : T.verOpen, () => vers.open(v), name)); if (!v.same && state.live) { const on = versus === v.id && view !== "now", b = link("", on ? T.verCompareEnd : T.verCompare, () => vers.compare(v), name); b.setAttribute("aria-pressed", on); acts.append(b); }
       if (v.film) more.append(link("link", T.verFilm, () => vers.film(v), name));
-      more.append(link("link", v.auto ? T.verKeep : T.verRename, () => { vers.naming = v.id; vers.drawn = ""; vers.show(); const f = $("versions").querySelector("li input"); f?.focus(); f?.select(); }, name)); if (!v.first) more.append(link("link", T.removeYes, () => vers.remove(v), name));
+      /* a record that is the scene as it is: "Save this state" above does the very same */
+      if (!v.auto || !v.same || dirty()) more.append(link("link", v.auto ? T.verKeep : T.verRename, () => { vers.naming = v.id; vers.drawn = ""; vers.show(); const f = $("versions").querySelector("li input"); f?.focus(); f?.select(); }, name)); if (!v.first) more.append(link("link", T.removeYes, () => vers.remove(v), name));
       side.append(acts);
     }
     li.append(side); return li;

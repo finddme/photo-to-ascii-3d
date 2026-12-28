@@ -1,7 +1,7 @@
 """What the agent found after a save, for the page: remarks about moments of the video, and suggestions the user can try
 with one click. A suggestion is only a set of values for the page: nothing reaches the scene until the user saves it.
 
-    out/studio/review.json    the last one (run.py studio-review writes it, the studio reads it)
+    out/studio/reviews/0001.json ...    in the order they came (run.py studio-review writes them, the studio reads them)
 """
 import json
 import math
@@ -16,8 +16,7 @@ PATIENCE = 20 * 60                                      # seconds after a save i
 CHANGES = ("save", "applied", "undone", "version")                 # events after which the scene is another one
 
 
-def _file(out):
-    return Path(out) / "studio" / "review.json"
+KEPT = 20                                               # reviews that stay in the talk
 
 
 def _read(path):
@@ -25,6 +24,25 @@ def _read(path):
         return json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
+
+
+def _home(out):
+    d, old = Path(out) / "studio" / "reviews", Path(out) / "studio" / "review.json"
+    if old.is_file() and not d.is_dir():                # there used to be only the last one
+        d.mkdir(parents=True)
+        old.replace(d / "0001.json")
+    return d
+
+
+def _all(out):
+    """Oldest first, each with its `id`."""
+    got = [(int(p.stem), _read(p)) for p in sorted(_home(out).glob("[0-9]*.json"))]
+    return [{**r, "id": n} for n, r in got if r]
+
+
+def about(out, n):
+    """What review n said, for the agent when the user goes on about it. None: there is none like that."""
+    return next(({k: r[k] for k in ("text", "items", "suggest")} for r in _all(out) if type(n) is int and r["id"] == n), None)
 
 
 def _number(v):
@@ -87,7 +105,14 @@ def send(path, source):
             raise SystemExit(f"not sent: `suggest.{i}`: from and to are seconds, 0 to {seconds:g}")
         got["suggest"].append({"label": _text(x.get("label"), f"suggest.{i}.label", 80), "why": _text(x.get("why"), f"suggest.{i}.why", 400),
                                "from": a, "to": b, "values": _values(x.get("values"), knobs, seconds, f"suggest.{i}")})
-    session.write_atomic(_file(m["out"]), json.dumps({**got, "event": session.count(m["out"]), "at": time.time()}, ensure_ascii=False, indent=2) + "\n")
+    had, log = _all(m["out"]), session.events(m["out"])
+    asked = session.asked(log, "review")
+    asked = session.moment(log[asked]) if asked >= (had[-1]["event"] if had else 0) else None      # None: it came by itself, after a save
+    home, n = _home(m["out"]), had[-1]["id"] + 1 if had else 1
+    home.mkdir(parents=True, exist_ok=True)
+    session.write_atomic(home / f"{n:04d}.json", json.dumps({**got, "event": len(log), "asked": asked, "at": time.time()}, ensure_ascii=False, indent=2) + "\n")
+    for r in had[:-KEPT + 1]:
+        (home / f"{r['id']:04d}.json").unlink(missing_ok=True)
     print("the studio shows it now. Wait for the user with: run.py studio-wait " + notes.whole(path))
     return 0
 
@@ -106,9 +131,10 @@ def cancel(out):
 
 
 def current(out):
-    """For the page. old: the scene was changed after the agent looked. waiting: the user asked for a review and the agent has
+    """For the page. list: the reviews, oldest first; last: the newest. old: the scene was changed after the agent looked. waiting: the user asked for a review and the agent has
     not read that yet. busy: it has read that, or the last save, and may be looking since `since`."""
-    got, log = _read(_file(out)), session.events(out)
+    every, log = _all(out), session.events(out)
+    got = every[-1] if every else None
     last = max((i for i, e in enumerate(log) if e.get("event") in CHANGES), default=-1)
     old = bool(got) and last >= got["event"]
     due = last if last >= 0 and log[last]["event"] == "save" and log[last].get("next") == "render" and (not got or old) else -1
@@ -119,4 +145,7 @@ def current(out):
         due = max(due, asked)
     seen = (_read(Path(out) / "studio" / "read.json") or {}).get("events", 0)
     busy = 0 <= due < seen and time.time() - session.moment(log[due]) < PATIENCE
-    return {"busy": busy, "waiting": due >= seen and due == asked >= 0, "since": session.moment(log[due]) if busy else 0, "last": got and {**{k: got[k] for k in ("text", "items", "suggest", "at")}, "old": old}}
+    waiting = due >= seen and due == asked >= 0
+    every = [{**{k: r[k] for k in ("id", "text", "items", "suggest", "at")}, "asked": r.get("asked"), "old": last >= r["event"]} for r in every]
+    return {"busy": busy, "waiting": waiting, "since": session.moment(log[due]) if busy else 0, "asked": session.moment(log[asked]) if (busy or waiting) and due == asked else None,
+            "list": every, "last": every[-1] if every else None}

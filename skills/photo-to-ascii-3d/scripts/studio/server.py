@@ -23,12 +23,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from studio import ask, film, first, making, manifest, mirror, notes, review, session, shelf, versions
+from studio import ask, film, first, making, manifest, mirror, notes, reel, review, session, shelf, versions
 
 WEB = Path(__file__).resolve().parent / "web"
 PAGE, HOME, FIRST = ("index.html", "text/html"), ("home.html", "text/html"), ("first.html", "text/html")
 STATIC = {"/base.js": ("base.js", "text/javascript"), "/shelf.js": ("shelf.js", "text/javascript"), "/home.js": ("home.js", "text/javascript"), "/record.js": ("record.js", "text/javascript"), "/trace.js": ("trace.js", "text/javascript"), "/clip.js": ("clip.js", "text/javascript"), "/first.js": ("first.js", "text/javascript"), "/app.js": ("app.js", "text/javascript"), "/space.js": ("space.js", "text/javascript"),
-          "/look.js": ("look.js", "text/javascript"), "/memo.js": ("memo.js", "text/javascript"), "/way.js": ("way.js", "text/javascript"), "/chat.js": ("chat.js", "text/javascript"), "/review.js": ("review.js", "text/javascript"), "/film.js": ("film.js", "text/javascript"), "/split.js": ("split.js", "text/javascript"), "/versions.js": ("versions.js", "text/javascript"), "/style.css": ("style.css", "text/css")}
+          "/look.js": ("look.js", "text/javascript"), "/memo.js": ("memo.js", "text/javascript"), "/way.js": ("way.js", "text/javascript"), "/chat.js": ("chat.js", "text/javascript"), "/review.js": ("review.js", "text/javascript"), "/film.js": ("film.js", "text/javascript"), "/split.js": ("split.js", "text/javascript"), "/versions.js": ("versions.js", "text/javascript"), "/reel.js": ("reel.js", "text/javascript"), "/style.css": ("style.css", "text/css")}
 LOCAL = {"127.0.0.1", "localhost"}
 STATIC |= {f"/{n}": (n, "font/woff2") for n in (f"Pretendard-{w}.subset.woff2" for w in ("Regular", "Medium", "SemiBold"))}
 MAX_BODY, MAX_NOTE = 64 * 1024, 1024 * 1024               # a note lists the objects it is about
@@ -132,6 +132,8 @@ class Studio:
             try:
                 new = self.open_project(self.path)
                 with self.drawing:
+                    if getattr(self.trial, "lent", None):      # it draws with the Blender of the scene as it was
+                        self._end_trial()
                     old, self.project, self.error = self.project, new, None
                     if getattr(old, "blender", None) and getattr(new, "blender", None):      # it stays open: often the scene is the same
                         old.blender, new.blender = new.blender, old.blender
@@ -181,7 +183,7 @@ class Studio:
                 if c and (c["ahead"] or not ahead_only):
                     c["stop"] = True
                     for p in (self.trial,) if ahead_only else (self.trial, self.project):      # the project's own Blender is wanted next: let it finish
-                        if p and getattr(p, "blender", None):
+                        if p and getattr(p, "blender", None) and not (ahead_only and getattr(p, "lent", None)):
                             p.blender.stop()
         try:
             self._here()
@@ -302,6 +304,50 @@ class Studio:
                 if self.error:
                     raise versions.VersionError("not-opened", self.error)
 
+    def _version(self, n, stop=lambda: False):
+        """The project as version n. Like a draft, one is kept open. Call it while drawing."""
+        key = ("version", n)
+        if self.trial_of != key:
+            self._end_trial()
+            if stop():
+                raise Interrupted
+            self.trial, self.trial_of = self.project.version(versions.files(self.project.out, n)), key
+        return self.trial
+
+    def _meant(self, d):
+        """The project that a picture is asked of: a version, the draft of a comment, or the scene."""
+        if d.get("version") is not None:
+            return self.project if versions.same(self.project, d["version"]) else self._version(d["version"])
+        return self.project if d.get("draft") is None else self.draft(d["draft"])
+
+    def motion(self, d):
+        """One picture of the motion, for the preview the page plays. Each is drawn once: see reel.py."""
+        frame, view, values, fine = d.get("frame"), d.get("view") or {"own": True}, d.get("values") or {}, bool(d.get("fine"))
+        if type(frame) is not int or frame < 1 or not isinstance(view, dict):
+            raise notes.NoteError("bad-request", "frame")
+        p = self.project
+        what = ["draft", d["draft"], p.mark(d["draft"])] if d.get("draft") is not None else versions.signed(p, d.get("version"))
+        place = reel.place(p.out, [what, values, view, fine, versions.signed(p) if d.get("draft") is not None else ""], frame)
+        if not place.is_file():
+            with self.drawing:
+                self._here()
+                reel.keep(p.out, place, self._meant(d).motion(values, frame, view, fine))
+        return place.read_bytes(), "image/jpeg"
+
+    def poses(self, d):
+        """As /api/space, for the same preview in 3D."""
+        with self.drawing:
+            self._here()
+            p, frame = self._meant(d), d.get("frame")
+            if p.is_draft and type(frame) is int:
+                p._open({})
+                frame = min(frame, p.render["frames"])
+            if getattr(self.trial, "lent", None):
+                (p.share(self.trial) if p is self.project else p.share(self.project))
+            # twin: the page asks whether the shapes of the other side will do. Only out of the same Blender are they sure to be the same objects
+            apart = d.get("twin") and p is not self.project and not getattr(p, "lent", None)
+            return p.space(d.get("values") or {}, frame, None if apart else d.get("shapes"))
+
     def version_picture(self, n, frame, ahead=False):
         """A moment of a version. It is drawn once; while nobody waits for it (`ahead`) it gives way to anything else."""
         out = self.project.out
@@ -315,13 +361,7 @@ class Studio:
                 if versions.same(self.project, n):
                     got = self.project.moment(frame)
                 else:
-                    key = ("version", n)
-                    if self.trial_of != key:
-                        self._end_trial()
-                        if stop():
-                            raise Interrupted
-                        self.trial, self.trial_of = self.project.version(versions.files(out, n)), key
-                    got = self.trial.moment(frame)
+                    got = self._version(n, stop).moment(frame)
                 p.parent.mkdir(exist_ok=True)
                 tmp = p.with_suffix(".part")
                 tmp.write_bytes(got)
@@ -733,6 +773,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._answer(lambda: s.newest("preview", lambda p: p.preview(d.get("values", {}), d.get("frame"), bool(d.get("fine")))))
         if path == "/api/space":
             return self._answer(lambda: s.seen_in(d, "space", lambda p: p.space(d.get("values", {}), d.get("frame"), d.get("shapes"))))
+        if path == "/api/motion":
+            return self._answer(lambda: s.poses(d) if d.get("solid") else s.motion(d))
         if path == "/api/look":
             return self._answer(lambda: s.seen_in(d, "look", lambda p: p.look(d.get("values", {}), d.get("frame"), d.get("view"))))
         if path == "/api/still":

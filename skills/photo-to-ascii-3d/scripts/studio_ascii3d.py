@@ -24,7 +24,7 @@ from PIL import Image, ImageDraw, ImageOps
 from ascii3d import knobs
 from ascii3d.convert import DEFAULT, Converter, load
 from blender import campath
-from studio import film, making, manifest, merge, notes, patch, session
+from studio import film, making, manifest, merge, notes, patch, review, session
 from studio.blender import Blender, BlenderError
 
 FOLDERS = ("test/passes", "previz/passes", "passes")    # where run.py leaves passes
@@ -45,6 +45,28 @@ class StudioError(Exception):
     def __init__(self, code, detail=""):
         super().__init__(f"{code}: {detail}" if detail else code)
         self.code, self.detail = code, detail
+
+
+MOTION = 1100                                           # pixels of the longer side of a picture of the motion
+
+
+def knobs_kind(k):
+    """The kind of a knob whose value stands in the code, else None."""
+    try:
+        return knobs.kind(Project._targets(k)[0])
+    except ValueError:
+        return None
+
+
+def _read_value(src, target):
+    try:
+        return patch.read(src, target)
+    except patch.PatchError:
+        return None
+
+
+def _dump(src):
+    return ast.dump(ast.parse(src))
 
 
 def _number(v):
@@ -90,8 +112,10 @@ class Project:
             for f in self.files:
                 self._passes(f)
         self.blender = Blender(blender, HOOK) if blender else None
+        self.lent = None                                # a version that differs in converter values only: `blender` is the scene's, and these are its values
         self.out = m["out"]
         self.groups, self.members, self.made = [], [], []   # what the scene is made of, known once Blender has it open
+        self.sent = None                                # the key of the scene that this was sent for
         self.arts, self.stills = (None, {}), {}
         self.stale = self._stale()
         self.knobs = [self._knob(k) for k in m["knobs"]]
@@ -99,7 +123,7 @@ class Project:
         self.outdated = set() if draft else session.reasons(self.out, self.knobs, self._first)
 
     def close(self):
-        if self.blender:
+        if self.blender and not self.lent:
             self.blender.close()
 
     # ---- values
@@ -339,10 +363,13 @@ class Project:
             source = patch.apply(source, changes)
         except patch.PatchError as e:
             raise StudioError("not-writable", str(e)) from e
-        if self.blender.open(knobs.fingerprint(source) + knobs.fingerprint(self.src), source, scene):
+        key = knobs.fingerprint(source) + knobs.fingerprint(self.src)
+        if self.lent and self.blender.key not in (None, key):       # the scene went on to something else: from now on a Blender of its own
+            self.blender, self.lent = Blender(self.exe, HOOK), None
+        if self.blender.open(key, source, scene):
             self.groups, self.members, self.made = [], [], []
         if self.is_draft:                               # the frames on disk are of the scene, not of the draft
-            self.render = self.blender.hello["render"]
+            self.render = self.lent or self.blender.hello["render"]
         return self.blender
 
     def _frame(self, frame):
@@ -374,6 +401,7 @@ class Project:
             got["edit"] = edit                          # the page lays it over `camera` and `path`
             if got.get("full"):
                 self.middles = np.concatenate([np.repeat([[(x[0] + x[3]) / 2, (x[1] + x[4]) / 2, (x[2] + x[5]) / 2, 1]], x[7], 0) for x in got["boxes"]]) if got["boxes"] else np.zeros((0, 4))
+            self.sent = b.key
             n = len(self.members)
             self.centers = np.einsum("nij,nj->ni", np.frombuffer(parts[-1][1][:n * 48], "<f4").reshape(n, 3, 4), self.middles)
             got["bytes"] = [[n, len(p)] for n, p in parts]
@@ -381,6 +409,11 @@ class Project:
             head += b" " * (-(len(head) + 4) % 4)
             body = b"".join(p + b"\0" * (-len(p) % 4) for _, p in parts)
             return struct.pack("<I", len(head)) + head + body, "application/octet-stream"
+
+    def share(self, other):
+        """Two projects with one Blender, a scene and its version: what one knows of the open scene, the other need not ask."""
+        if self.blender and other.blender is self.blender and not self.members and other.members and other.sent == self.blender.key:
+            self.groups, self.members, self.made, self.middles, self.sent = other.groups, other.members, other.made, other.middles, other.sent
 
     def _group(self, calls):
         """Sort thousands of objects into the parts a person would name: first by `parts` of studio.json (a piece of
@@ -449,12 +482,15 @@ class Project:
             cut = {i for i in v.get("cut") or [] if type(i) is int} if not own else set()
             if (hide or cut) and self.members:
                 q["hide"] = [i for i, g in enumerate(self.members) if g in hide or i in cut]
-            got = b.ask(op="render", **q)
-            path = b.dir / got["file"]
-            try:
-                px = {k: a for k, a in load(path).items() if k in CHANNELS}
-            finally:
-                path.unlink(missing_ok=True)
+            asked = b.key, json.dumps(q, sort_keys=True)
+            if b.drawn[0] != asked:                     # two versions side by side often differ in converter values only
+                got = b.ask(op="render", **q)
+                path = b.dir / got["file"]
+                try:
+                    b.drawn = asked, {k: a for k, a in load(path).items() if k in CHANNELS}, got
+                finally:
+                    path.unlink(missing_ok=True)
+            _, px, got = b.drawn
             render.update(cols=q["cols"], rows=q["rows"], sub=q["sub"])
             per, off = b.past(q["camera"]), []
             per[f] = got["extras"]
@@ -482,9 +518,11 @@ class Project:
             raise StudioError("bad-request", "text")
         if box is not None and not (isinstance(box, list) and len(box) == 4 and all(map(_number, box)) and 0 <= box[0] < box[2] <= 1 and 0 <= box[1] < box[3] <= 1):
             raise StudioError("bad-request", "box")
-        view = d.get("view")
+        view, on = d.get("view"), d.get("review")
         if not isinstance(view, dict):
             raise StudioError("bad-request", "view")
+        if on is not None and not review.about(self.out, on):
+            raise StudioError("bad-request", "review")
         with self.lock:
             files = {self.path, self.m["code"], self.m["scene"]}
             if self.m["code"].read_bytes().decode("utf-8") != self.src:
@@ -502,7 +540,7 @@ class Project:
             mine, others = {self.made[i][2] for i in picks}, {m[2] for i, m in enumerate(self.made) if i not in chosen}
             here = np.isin(cells["part"], list(mine - others)) | np.isin(cells["part"], list(mine & others)) & inside    # some objects share a number
             size = lambda a: round(float(a.mean()), 3) if a.size else 0
-            note = {"text": text.strip(), "frame": f, "seconds": round((f - 1) / self.render["fps"], 2), "view": view, "box": box,
+            note = {"text": text.strip(), "review": on, "frame": f, "seconds": round((f - 1) / self.render["fps"], 2), "view": view, "box": box,
                     "camera": self._camera(view, box, cells, here & inside if (here & inside).any() else inside),
                     "parts": self._parts(picks, cells["part"], inside), "also": self._also(cells["part"], inside, mine) if box else [], "empty": size(cells["part"][inside] == 0),
                     "unsaved": [{"id": k["id"], "label": k["label"], "target": k["target"], "saved": k["value"], "tried": values[k["id"]]}
@@ -633,8 +671,33 @@ class Project:
         return Project(self.path, blender=self.exe, draft=self._fitted(n, d))
 
     def version(self, folder):
-        """The scene as the files in this folder make it: another project, with a Blender of its own."""
-        return Project(self.path, blender=self.exe, draft=folder)
+        """The scene as the files in this folder make it: another project, with a Blender of its own unless only
+        converter values differ. Then the one that is open will do."""
+        p = Project(self.path, blender=self.exe, draft=folder)
+        own = {t: v for k in p.knobs if knobs_kind(k) == "instant" for t in self._targets(k) for v in [_read_value(p.src, t)] if v is not None}
+        here = {t: _read_value(self.src, t) for t in own}
+        try:
+            alike = None not in here.values() and _dump(patch.apply(p.src, here)) == _dump(self.src) and (p.m["code"] == p.m["scene"] or p.text == self.text)
+        except (patch.PatchError, SyntaxError):
+            alike = False
+        if alike and self.blender and p.m["code"] == self.m["code"]:
+            p.blender, p.lent = self.blender, self._with(own)
+        return p
+
+    def motion(self, values, frame, view, fine=False):
+        """JPEG of any moment, quickly: one of the pictures that make the page's preview of the motion."""
+        if self.is_draft:
+            self._open({})                              # it knows how long it is only once it is open
+            frame = max(1, min(frame, self.render["frames"]))
+        if view.get("own") and not self.is_draft and frame in self.files and not self.stale and not self._split(values)[1] and self._path(values) == self.camera:
+            im = Image.fromarray(self.image(values, frame))
+        else:
+            im = Image.fromarray(self._draw(values, frame, {**view, "fine": fine})["image"])
+        if not fine:
+            im.thumbnail((MOTION, MOTION), Image.Resampling.BILINEAR)
+        buf = io.BytesIO()
+        im.save(buf, "JPEG", quality=92 if fine else 82)
+        return buf.getvalue()
 
     def _moved_on(self, d):
         """Whether the scene has changed since the comment was made."""
@@ -766,8 +829,14 @@ class Project:
         key = knobs.fingerprint(scene) + knobs.fingerprint(code)
         if ready and ready.blender and ready.blender.key == key:
             self.blender, ready.blender = ready.blender, self.blender
-        self.blender.open(key, scene, self.m["scene"])
-        return self.blender.hello["render"]
+        if self.blender.open(key, scene, self.m["scene"]):
+            return self.blender.hello["render"]
+        now = knobs.written(scene)                      # it stood open already, perhaps since other converter values were in the code
+        if now is None:
+            self.blender.close()
+            self.blender.open(key, scene, self.m["scene"])
+            return self.blender.hello["render"]
+        return {**{k: v for k, v in self.blender.hello["render"].items() if k not in knobs.INSTANT | knobs.OVERLAYS}, **now}
 
     def merge(self, ids, back=False, ready=None):
         """Take comments into the scene, in this order. -> {id: None, or why it could not go in}. Nothing is written when none could."""

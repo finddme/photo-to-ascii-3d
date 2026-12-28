@@ -12,13 +12,14 @@ const KO = {
   blender: "Blender가 멈췄어요: ", slow: "장면을 다시 만들어 보여 줘요. 몇 초 걸려요.", building: "Blender가 장면을 다시 만드는 중이에요…",
   zoomHint: "휠로 확대", tune: "조절", around: "자유 시점", solid: "입체", opening: "Blender로 장면을 여는 중이에요…", retry: "다시 시도", noGL: "이 브라우저에서는 3D를 그릴 수 없어요. 하드웨어 가속을 켜 주세요.",
  
+  reelFirst: (a, b) => `움직임을 그리는 중… ${a}/${b}`, reelMore: (a, b) => `재생하면서 더 부드럽게 채우는 중… ${a}/${b}`, reelAlike: "두 장면은 3D 모양이 같아요. 밝기나 색 같은 차이는 ASCII에서 보여요.",
   verLead: "마음에 드는 상태에 이름을 붙여 저장하세요. 나중에 열어서 이어 고치거나 지금 장면과 비교할 수 있어요.", verName: "이름 (예: 차분한 버전)", verSave: "현재 상태 저장", verFirst: "첫 버전", verNo: n => `버전 ${n}`, verHere: "현재",
-  verNotes: s => `요청 ${s} 반영`, verOpen: "열기", verOpening: "여는 중…", verOpenYes: "버리고 열기", verCompare: "비교", verCompareEnd: "비교 끄기", verRename: "이름 변경", verKeep: "버전으로 저장", verFilm: "영상 받기", verDrawing: "그리는 중… 처음 한 번은 조금 걸려요",
+  verNotes: s => `요청 ${s} 반영`, verOpen: "열기", verOpening: "여는 중…", verOpenYes: "버리고 열기", verCompare: "비교", verCompareEnd: "비교 끄기", verRename: "이름 변경", verKeep: "이 시점을 버전으로 저장", verFilm: "영상 받기", verDrawing: "그리는 중… 처음 한 번은 조금 걸려요",
   verDirty: "저장하지 않은 조절 값이 있어요. 지금 저장하면 함께 들어가요.", verSame: s => `지금 장면: ${s}`, verSince: s => `‘${s}’에서 이어 고친 상태예요. 아직 버전으로 저장하지 않았어요.`, verNever: "지금 장면은 아직 버전으로 저장하지 않았어요.", verLose: "저장하지 않은 조절 값이 있어요. 열면 그 값은 사라져요.",
   verSaved: s => `저장했어요: ${s}`, verOpened: s => `열었어요: ${s}. 열기 전 장면은 버전이나 변경 기록에 남아 있어요.`, verGone: s => `삭제했어요: ${s}`, verGoneFilm: s => `영상과 함께 삭제했어요: ${s}`,
   verAutos: "변경 기록", verAutoNote: "저장하거나 적용할 때마다 저절로 남아요. 최근 20개까지 남으니, 오래 둘 것은 버전으로 저장하세요.", verWhy: { applied: s => `요청 ${s} 적용`, undone: s => `요청 ${s} 취소`, save: () => "값 저장", other: () => "스튜디오 밖에서 고친 장면" },
   "version-gone": "이미 삭제된 버전이에요.", "first-stays": "첫 버전은 삭제할 수 없어요.", "too-many-versions": "버전은 100개까지 저장할 수 있어요. 쓰지 않는 버전을 삭제해 주세요.", "no-film": "이 버전의 영상이 없어요.",
-  sides: { values: "조절", camera: "카메라", wishes: "대화", versions: "버전", found: "AI 리뷰" }, mend: "영역 선택", mendHere: "수정 요청", memoHead: "선택 항목", memoLead: "영역 안의 주요 물체예요. 화면이나 장면 목록에서 눌러 추가할 수 있어요.", memoEmpty: "빈 영역이에요. 여기에 만들 것을 적어 주세요.", memoAsk: "어떻게 바꿀까요? 예: 선물을 더 크게",
+  sides: { values: "조절", camera: "카메라", wishes: "대화", versions: "버전" }, mend: "영역 선택", mendHere: "수정 요청", memoHead: "선택 항목", memoLead: "영역 안의 주요 물체예요. 화면이나 장면 목록에서 눌러 추가할 수 있어요.", memoEmpty: "빈 영역이에요. 여기에 만들 것을 적어 주세요.", memoAsk: "어떻게 바꿀까요? 예: 선물을 더 크게",
   send: "보내기", sending: "보내는 중…", drop: "취소", withdraw: "요청 취소", deaf: "연결된 에이전트가 없어요. Claude Code에 “스튜디오 이어서 봐 줘”라고 말하면 이어져요.",
   hintNone: "원하는 변경을 적어 보내세요. 예: “별을 더 크게”, “8초에서 조금 물러나 줘”. 한 부분만 바꾸려면 [영역 선택]을 쓰거나 화면에서 물체를 누르세요.", hintSent: "보냈어요. 이어서 다른 곳도 고를 수 있어요.",
   status: { sent: "대기 중", read: "확인함", working: "작업 중", replied: "확인 필요", answered: "답변 도착", applied: "적용됨", declined: "미적용", withdrawn: "취소됨", closed: "완료", undone: "적용 취소됨" }, again: "먼저 적용한 수정과 같은 곳을 건드려서, 에이전트가 그 위에 다시 맞추고 있어요.",
@@ -28,7 +29,7 @@ const KO = {
   pending: "작성 중인 요청 이어 쓰기", remove: n => `${n}개 삭제`, removeWarn: n => `적용한 요청 ${n}개는 기록만 지워지고 장면은 그대로예요. 지운 뒤에는 그 요청만 따로 되돌릴 수 없어요.`, removeYes: "삭제", removed: n => `요청 ${n}개를 삭제했어요.`, removeUndo: "실행 취소", inCode: "코드 위치",
   keep: "적용", decline: "적용 안 함", okay: "확인", takeOut: "적용 취소", keepAll: n => `${n}개 적용`, keepNone: "적용할 요청을 선택하세요", pickAll: "전체 선택", pickNone: "선택 해제", applying: "적용하는 중…", pickOne: n => `요청 ${n} 선택`, doneHead: n => `끝난 요청 ${n}개`, steps: "진행 과정",
   min: "분", talkAsk: "무엇을 바꿀까요?", unpick: "선택 해제", follow: n => `요청 ${n}에 이어서`, followOff: "새 요청",
-  foundChat: "AI 리뷰가 도착했어요.", foundOpen: "리뷰 보기",
+  foundTag: "AI 리뷰", followReview: "AI 리뷰에 이어서",
   reloadPage: "스튜디오가 새 버전으로 다시 켜졌어요. 이 창을 새로고침해 주세요.", restart: "스튜디오가 업데이트됐어요. 스튜디오를 껐다가 다시 켠 뒤 새로고침해 주세요.",
   loading: "불러오는 중", drawing1: "그리는 중", wasEarly: "요청 당시", removeOne: "삭제", judging: "처리하는 중…", badColor: "색은 #ffcc00처럼 여섯 자리로 적어 주세요.", boxMiss: "카메라 뷰 안쪽을 끌어서 선택하세요.",
   sentWith: (t, box, parts) => [`${t} 화면`, box ? "선택 영역" : "", parts].filter(Boolean).join(", "), tipMoves: n => `포인트 ${n}개가 바뀌어요.`,
@@ -42,12 +43,12 @@ const KO = {
   play: "재생", pause: "멈춤", rough: "거친 미리보기", sharp: "선명하게 그렸어요", drawing: "글자로 그리는 중…", void: n => `(빈 곳 ${n}%)`, without: "이 각도에서 뺀 효과: ", effects: { steam: "김", pour: "붓기", lines: "전선" },
   make: "영상 만들기", makeOn: "영상 만드는 중", makeWait: "영상 대기 중", makeShare: p => `영상 만드는 중 ${p}%`, makeGo: "시작", makeHead: (s, n) => `전체 영상 (${s}초, ${n}프레임)`, makeMin: m => `약 ${m}분`, makeHour: (h, m) => `약 ${h}시간${m ? ` ${m}분` : ""}`,
   makeTime: t => `예상 시간은 ${t}이에요. 최근 프레임을 그린 속도로 계산했어요. 그동안 스튜디오는 계속 쓸 수 있지만 느려질 수 있어요.`, makeUnknown: "예상 시간은 아직 계산할 수 없어요. 보통 수십 분에서 몇 시간이 걸려요.", makeQuick: "글자 표현만 바뀌어서 장면을 다시 그리지 않아요. 몇 분이면 끝나요.",
-  makeDirty: "저장하지 않은 변경은 영상에 들어가지 않아요.", makeOpen: n => `적용하지 않은 요청 ${n}개는 영상에 들어가지 않아요.`, makeFresh: f => `지금 장면으로 만든 영상이 이미 있어요: ${f}`, makeWaits: "에이전트에게 맡겼어요. 곧 시작해요.", makeQueue: "에이전트가 하던 일이 끝나면 시작해요.", makeStop: "영상 취소", makeSure: "멈추고 버릴까요?", foundOff: "리뷰 취소", playHint: "3D로 보는 움직임 미리보기예요. ASCII 영상은 [영상 만들기]로 완성돼요.", makeBusy: "에이전트가 영상을 준비하고 있어요.",
+  makeDirty: "저장하지 않은 변경은 영상에 들어가지 않아요.", makeOpen: n => `적용하지 않은 요청 ${n}개는 영상에 들어가지 않아요.`, makeFresh: f => `지금 장면으로 만든 영상이 이미 있어요: ${f}`, makeWaits: "에이전트에게 맡겼어요. 곧 시작해요.", makeQueue: "에이전트가 하던 일이 끝나면 시작해요.", makeStop: "영상 취소", makeSure: "멈추고 버릴까요?", foundOff: "리뷰 취소", makeBusy: "에이전트가 영상을 준비하고 있어요.",
   makeAt: (a, b) => `${b}프레임 중 ${a}프레임을 그렸어요.`, makeLeft: t => `남은 시간은 ${t}이에요.`, makeLast: "프레임을 글자로 바꿔 영상으로 묶고 있어요.", makeStopped: "지난번 영상 작업은 도중에 멈췄어요. Claude Code를 확인해 주세요.", makeDone: f => `영상이 완성됐어요: ${f}`,
   redrawing: "다시 그리는 중", photoTip: "원본 사진과 나란히 보기 (2)", photoTag: "원본 사진", way: "카메라 경로", wayLead: "포인트를 끌어 경로를 바꾸세요. 높이는 포인트를 선택하면 나오는 파란 화살표로 조절해요.", wayHint: "경로의 포인트를 선택하세요. 왼쪽 아래에 그 순간의 카메라 뷰가 보여요.", wayPoint: (n, t) => `포인트 ${n}, ${t}`,
   wayZoom: "줌", wayAdd: "포인트 추가", wayDrop: "삭제", wayCalm: "초기화", ways: "경로 기록", wayFirst: "처음 경로", wayNow: "편집 중", waySaved: t => `${t} 저장`, wayOther: "현재 저장된 경로", wayInUse: "사용 중", wayUse: "이 경로 사용", wayGuest: n => `‘${n}’ 미리보기예요. 아직 바뀌지 않았어요.`, wayAim: "시선", wayPeek: "카메라 뷰", wayBig: "카메라 뷰를 ASCII로 크게 보기", wayMoved: n => n ? `포인트 ${n}개 변경` : "처음 경로로", wayNone: "카메라 경로를 다 읽지 못해서 여기서는 편집할 수 없어요.",
   wayPlay: "미리보기", wayBack: "편집으로 돌아가기",
-  foundAsks: ["리뷰 요청", "리뷰 대기 중…", "리뷰 중…"], chatHead: n => `요청 ${n}개`, picking: "선택", pickEnd: "완료", fold: "접기", request: n => `요청 ${n}`, keysHead: "단축키", dismiss: "설명 닫기", foundWaits: "리뷰를 요청했어요.", foundQueue: "하던 일이 끝나면 리뷰를 시작해요.", foundDirty: "저장하지 않은 변경은 리뷰에 포함되지 않아요.",
+  foundAsk: "AI 리뷰", chatHead: n => `요청 ${n}개`, picking: "선택", pickEnd: "완료", fold: "접기", request: n => `요청 ${n}`, keysHead: "단축키", dismiss: "설명 닫기", foundWaits: "리뷰를 요청했어요.", foundQueue: "하던 일이 끝나면 리뷰를 시작해요.", foundDirty: "저장하지 않은 변경은 리뷰에 포함되지 않아요.",
   foundLead: "저장한 영상 전체를 AI가 보고 개선안을 제안해요. 시간을 누르면 그 구간을 재생해요.", foundOld: "장면이 바뀌기 전의 리뷰예요.", foundBusy: "저장한 장면을 리뷰하고 있어요.", foundHead: "제안", foundNew: "AI 리뷰가 도착했어요.",
   tipTry: "미리 적용", tipPlay: "재생", tipBack: "취소", tipOn: "미리 적용한 상태예요. 마음에 들면 저장하세요.", tipSaved: "저장됨", tipLocked: "지금 장면에서는 바꿀 수 없는 값이에요.", span: (a, b) => a === b ? `${a}초` : `${a}~${b}초`,
   axis: { X: "오른쪽에서 보기", "-X": "왼쪽에서 보기", Y: "뒤에서 보기", "-Y": "앞에서 보기", Z: "위에서 보기", "-Z": "아래에서 보기" }, gridShort: (c, r) => `가로 ${c}자, 세로 ${r}자.`, trail: "미리보기에는 잔상 효과가 빠져 있어요.",
@@ -73,13 +74,14 @@ const EN = {
   blender: "Blender stopped: ", slow: "Rebuilds the scene, which takes a few seconds.", building: "Rebuilding the scene in Blender…",
   zoomHint: "Wheel to zoom", tune: "Tune", around: "Free view", solid: "Solid", opening: "Opening the scene in Blender…", retry: "Try again", noGL: "This browser cannot draw 3D. Turn on hardware acceleration.",
  
+  reelFirst: (a, b) => `Drawing the motion… ${a}/${b}`, reelMore: (a, b) => `Playing, and getting smoother… ${a}/${b}`, reelAlike: "In 3D the two look the same. Differences in light and colour show as ASCII.",
   verLead: "Save a state you like under a name. Later you can open it and go on from there, or compare it with the scene as it is now.", verName: "Name (e.g. The calm one)", verSave: "Save this state", verFirst: "First version", verNo: n => `Version ${n}`, verHere: "Current",
-  verNotes: s => `With request ${s}`, verOpen: "Open", verOpening: "Opening…", verOpenYes: "Discard and open", verCompare: "Compare", verCompareEnd: "Stop", verRename: "Rename", verKeep: "Save as version", verFilm: "Download video", verDrawing: "drawing… the first time takes a little",
+  verNotes: s => `With request ${s}`, verOpen: "Open", verOpening: "Opening…", verOpenYes: "Discard and open", verCompare: "Compare", verCompareEnd: "Stop", verRename: "Rename", verKeep: "Save this point as a version", verFilm: "Download video", verDrawing: "drawing… the first time takes a little",
   verDirty: "Some values are not saved yet. Saving now includes them.", verSame: s => `The scene now: ${s}`, verSince: s => `Changed since “${s}”. Not saved as a version yet.`, verNever: "The scene is not saved as a version yet.", verLose: "Some values are not saved. Opening this discards them.",
   verSaved: s => `Saved: ${s}`, verOpened: s => `Opened: ${s}. The scene from before is still among the versions or the changes.`, verGone: s => `Deleted: ${s}`, verGoneFilm: s => `Deleted with its video: ${s}`,
   verAutos: "Changes", verAutoNote: "Recorded by itself each time you save or apply something. The last 20 are kept, so save as a version what should stay.", verWhy: { applied: s => `Request ${s} applied`, undone: s => `Request ${s} undone`, save: () => "Values saved", other: () => "Changed outside the studio" },
   "version-gone": "This version was deleted.", "first-stays": "The first version cannot be deleted.", "too-many-versions": "Up to 100 versions can be saved. Delete one you do not need.", "no-film": "This version has no video.",
-  sides: { values: "Adjust", camera: "Camera", wishes: "Chat", versions: "Versions", found: "AI Review" }, mend: "Select area", mendHere: "Request change", memoHead: "Selection", memoLead: "The main objects inside the area. Click more in the picture or the scene list to add them.", memoEmpty: "This area is empty. Describe what to build here.", memoAsk: "How should it change? For example: make the presents bigger",
+  sides: { values: "Adjust", camera: "Camera", wishes: "Chat", versions: "Versions" }, mend: "Select area", mendHere: "Request change", memoHead: "Selection", memoLead: "The main objects inside the area. Click more in the picture or the scene list to add them.", memoEmpty: "This area is empty. Describe what to build here.", memoAsk: "How should it change? For example: make the presents bigger",
   send: "Send", sending: "Sending…", drop: "Cancel", withdraw: "Cancel request", deaf: "Your agent is not connected. Tell Claude Code “keep watching the studio” and it will pick this up.",
   hintNone: "Write what should change, such as “a bigger star” or “step back a little at 8 s”. For one part only, use [Select area] or click an object in the picture.", hintSent: "Sent. You can select the next part now.",
   status: { sent: "Queued", read: "Read", working: "Working", replied: "Needs review", answered: "Answered", applied: "Applied", declined: "Skipped", withdrawn: "Canceled", closed: "Read", undone: "Undone" }, again: "This touches the same place as a change you applied first. Your agent is fitting it on top.",
@@ -89,7 +91,7 @@ const EN = {
   pending: "Continue your unsent request", remove: n => `Delete ${n}`, removeWarn: n => `${n} applied ${n === 1 ? "request" : "requests"}: only the record is deleted, the scene stays. You can no longer undo it separately.`, removeYes: "Delete", removed: n => `Deleted ${n} ${n === 1 ? "request" : "requests"}.`, removeUndo: "Undo", inCode: "Show code",
   keep: "Apply", decline: "Skip", okay: "OK", takeOut: "Undo apply", keepAll: n => `Apply ${n} selected`, keepNone: "Select what to apply", pickAll: "Select all", pickNone: "Select none", applying: "Merging and checking…", pickOne: n => `Select ${n}`, doneHead: n => `Finished requests (${n})`, steps: "Progress",
   min: "m", talkAsk: "What should change?", unpick: "Clear", follow: n => `Following up on ${n}`, followOff: "New request",
-  foundChat: "The AI review is ready.", foundOpen: "Open review",
+  foundTag: "AI review", followReview: "Following up on the AI review",
   reloadPage: "The studio restarted in a new version. Reload this page.", restart: "The studio was updated. Stop the studio program and start it again, then reload this page.",
   loading: "loading", drawing1: "drawing", wasEarly: "when asked", removeOne: "Delete", judging: "Working on it…", badColor: "Enter a color with six digits, such as #ffcc00.", boxMiss: "Draw the box inside the picture of the video.",
   sentWith: (t, box, parts) => [`at ${t}`, box ? "selected area" : "", parts].filter(Boolean).join(", "), tipMoves: n => `Changes ${n} ${n === 1 ? "point" : "points"} of the current path.`,
@@ -103,12 +105,12 @@ const EN = {
   play: "Play", pause: "Pause", rough: "Rough preview", sharp: "Full quality", drawing: "Drawing the characters…", void: n => `(${n}% empty)`, without: "Not shown from this side: ", effects: { steam: "steam", pour: "pouring", lines: "wires" },
   make: "Make video", makeOn: "Making video", makeWait: "Video queued", makeShare: p => `Making video ${p}%`, makeGo: "Start", makeHead: (s, n) => `Full video (${s} s, ${n} frames)`, makeMin: m => `about ${m} min`, makeHour: (h, m) => `about ${h} h${m ? ` ${m} min` : ""}`,
   makeTime: t => `This takes ${t}, based on the last frames drawn. You can keep using the studio, but it may be slower.`, makeUnknown: "No time estimate yet. It usually takes between half an hour and a few hours.", makeQuick: "Only the look of the characters changed, so the scene is not drawn again. This takes a few minutes.",
-  makeDirty: "Unsaved changes will not be in the video.", makeOpen: n => `${n} ${n === 1 ? "request" : "requests"} you have not applied will not be in the video.`, makeFresh: f => `There is a video of the scene as it is now: ${f}`, makeWaits: "Handed to your agent. It starts soon.", makeQueue: "Your agent starts it when the current work is done.", makeStop: "Cancel video", makeSure: "Stop and discard?", foundOff: "Cancel review", playHint: "This is a preview of the motion in 3D. [Make video] makes the ASCII video.", makeBusy: "Your agent is getting the video ready.",
+  makeDirty: "Unsaved changes will not be in the video.", makeOpen: n => `${n} ${n === 1 ? "request" : "requests"} you have not applied will not be in the video.`, makeFresh: f => `There is a video of the scene as it is now: ${f}`, makeWaits: "Handed to your agent. It starts soon.", makeQueue: "Your agent starts it when the current work is done.", makeStop: "Cancel video", makeSure: "Stop and discard?", foundOff: "Cancel review", makeBusy: "Your agent is getting the video ready.",
   makeAt: (a, b) => `${a} of ${b} frames drawn.`, makeLeft: t => `Time left: ${t}.`, makeLast: "Turning the frames into characters and a video.", makeStopped: "The last video did not finish. Check Claude Code.", makeDone: f => `The video is ready: ${f}`,
   redrawing: "redrawing", photoTip: "Compare with the original photo (2)", photoTag: "Original photo", way: "Camera path", wayLead: "Drag a point to change the path. Select one and use its blue arrow for the height.", wayHint: "Select a point on the path. The camera view of that moment is at the bottom left.", wayPoint: (n, t) => `Point ${n}, ${t}`,
   wayZoom: "Zoom", wayAdd: "Add point", wayDrop: "Delete", wayCalm: "Reset", ways: "Path history", wayFirst: "Original path", wayNow: "Editing", waySaved: t => `Saved ${t}`, wayOther: "Path saved now", wayInUse: "in use", wayUse: "Use this path", wayGuest: n => `Showing “${n}”. Nothing is changed yet.`, wayAim: "Looks here", wayPeek: "Camera view", wayBig: "Enlarge the video picture in ASCII", wayMoved: n => n ? `${n} ${n === 1 ? "point" : "points"} changed` : "back to the original path", wayNone: "The camera path could not be read in time, so it cannot be changed here.",
   wayPlay: "Preview", wayBack: "Back to editing",
-  foundAsks: ["Request review", "Waiting for the review…", "Reviewing…"], chatHead: n => `${n} ${n === 1 ? "request" : "requests"}`, picking: "Select", pickEnd: "Done", fold: "Collapse", request: n => `Request ${n}`, keysHead: "Shortcuts", dismiss: "Close this note", foundWaits: "Review requested.", foundQueue: "The review starts when the current work is done.", foundDirty: "Unsaved changes will not be in the review.",
+  foundAsk: "AI review", chatHead: n => `${n} ${n === 1 ? "request" : "requests"}`, picking: "Select", pickEnd: "Done", fold: "Collapse", request: n => `Request ${n}`, keysHead: "Shortcuts", dismiss: "Close this note", foundWaits: "Review requested.", foundQueue: "The review starts when the current work is done.", foundDirty: "Unsaved changes will not be in the review.",
   foundLead: "AI reviews the whole saved video and suggests improvements. Click a time to play that part.", foundOld: "This review is about the scene before it changed.", foundBusy: "The AI is reviewing the scene you saved.", foundHead: "Suggestions", foundNew: "The AI review is ready.",
   tipTry: "Preview", tipPlay: "Play", tipBack: "Cancel", tipOn: "Previewing. Save it if you like it.", tipSaved: "Saved", tipLocked: "This value cannot be changed in the scene as it is.", span: (a, b) => a === b ? `${a} s` : `${a}–${b} s`,
   axis: { X: "From the right", "-X": "From the left", Y: "From behind", "-Y": "From the front", Z: "From above", "-Z": "From below" }, gridShort: (c, r) => `${c} by ${r} characters.`, trail: "The preview leaves out the motion trail.",
@@ -285,6 +287,7 @@ function put(name, blob) {
   if (name === "now" && blob) createImageBitmap(blob).then(b => { $("glow").getContext("2d").drawImage(b, 0, 0, 24, 15); b.close(); }).catch(() => {});      // its light, for the glass to show
   return Promise.all([...document.querySelectorAll(`img[data-pic=${name}]`)].map(i => {
     if (!blob) { i.removeAttribute("src"); return null; }
+    if (reel.on) return null;                                    // the motion stands there; reel.end puts this one back
     i.src = url[name];
     return i.decode().catch(() => {});
   })).then(layout);
@@ -295,7 +298,7 @@ let sharpen = false, later = 0;
 let pictured = {};                                              // what the picture on the screen shows: coming back to it needs no new one
 const wanted = () => JSON.stringify([changed(), frame, state.revision, look.saves]);
 async function draw() {
-  if (look.on) return;
+  if (look.on) return; if (reel.on) { reel.end(); return reel.sync(); }
   if (!busy && !sharpen && url.now && pictured.key === wanted() && pictured.fine) { late("now"); $("panes").classList.remove("tell", "stale"); return; }
   if (busy) { again = true; return; }
   busy = true;
@@ -343,6 +346,7 @@ async function reference() {                                    // the picture t
 
 function compare(next) { if (versus && next !== "wipe") { versus = savedFor = null; put("saved", null); vers.show(); } memo.close(); hint(""); if (look.on) tab(false); viewAs(next); }
 function viewAs(next) {
+  if (reel.on) reel.end();
   view = next;
   for (const b of $("views").children) { const on = b.dataset.view === view; b.setAttribute("aria-checked", on); b.tabIndex = on ? 0 : -1; if (b.dataset.view === "side") b.textContent = versus ? T.sides.versions : T.views.side; }
   const pane = (...pics) => {
@@ -370,7 +374,7 @@ function viewAs(next) {
     panes[0].append(w);
   }
   $("panes").replaceChildren(...panes); $("panes").classList.toggle("one", view === "now"); document.body.classList.toggle("comparing", view !== "now"); bar();
-  layout(); reference();
+  layout(); reference(); reel.sync();
 }
 
 /* every pane shows the same part of the picture; the photo fills the same room. Two pictures stand close together. */
@@ -425,10 +429,10 @@ function clock(f) {
   for (const b of all) { b.setAttribute("aria-checked", b === near); b.tabIndex = b === near ? 0 : -1; }
 }
 function go(f) {
-  memo.close();
+  if (reel.on) return reel.seek(f); memo.close();
   if (look.on) { play(false); return void lookAt(f); }
   const was = frame; moment(f); if (was !== frame) { late("now", T.drawing1); draw(); reference(); } }
-const hop = d => { const m = state.moments, f = m[m.indexOf(frame) + d]; if (f) go(f); };
+const hop = d => { if (reel.on) return reel.seek(Math.min(state.frames, Math.max(1, reel.at + d))); const m = state.moments, f = m[m.indexOf(frame) + d]; if (f) go(f); };
 
 const few = () => !state.live && state.moments.length <= FILM;   // every moment has its small picture: no slider needed
 const filmed = new Map();                                       // frame -> { src, key }: `key` tells which scene the picture shows

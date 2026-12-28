@@ -197,6 +197,11 @@ def same(project, n):
     return _read(folder(project.out, n) / "version.json")["sign"] == sign(now(project))
 
 
+def signed(project, n=None):
+    """The sign of version n, or of the scene as it is."""
+    return sign(now(project)) if n is None else _read(folder(project.out, n) / "version.json")["sign"]
+
+
 def files(out, n):
     return folder(out, n) / "files"
 

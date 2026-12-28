@@ -149,6 +149,7 @@ function axis(n) {
 /* ---- characters: a rough picture as soon as the camera rests, then a sharp one ---- */
 
 function ascii(delay = 180) {
+  if (reel.on && look.on) return reel.end();
   look.turn++; clearTimeout(look.soon);
   if (!look.still) $("ascii").classList.remove("on"); $("sharp").hidden = true;
   if (look.on && look.mode === "ascii" && !look.playing) look.soon = setTimeout(() => shoot(look.turn, false), delay);
@@ -217,11 +218,12 @@ function veil(g) { const h = S().hidden; h.has(g) ? h.delete(g) : h.add(g); mark
 /* ---- time ---- */
 
 async function lookAt(f) {
+  if (reel.on) return reel.seek(Math.min(state.frames, Math.max(1, Math.round(f))));
   look.when = Math.min(state.frames, Math.max(1, Math.round(f)));
   clock(look.when); await fetchSpace(); if (!look.playing) ascii(0);
 }
 async function play(on = !look.playing, to = 0) {                // to: stop at that frame, otherwise round and round
-  if (on === look.playing && !to || !S()?.head) return;
+  if (reel.on) reel.end(); if (on === look.playing && !to || !S()?.head) return;
   const run = ++look.run;
   look.playing = on; $("play").innerHTML = icon(on ? "M7 4.500v11M13 4.500v11" : "M6.500 4v12l9-6Z"); $("play").setAttribute("aria-label", on ? T.pause : T.play);
   if (!on) return ascii(0);
@@ -243,8 +245,8 @@ async function watch(from = 1, to = 0, guest = null, name = "") {  // through th
 /* ---- which picture: the video or a free view, as characters or solid ---- */
 
 function bar() {                                                // the buttons above say what is on the screen
-  const free = look.on && !look.own, ascii = !look.on || look.mode === "ascii", set = (box, name, v) => { for (const b of $(box).children) { const on = b.dataset[name] === v; b.setAttribute("aria-checked", on); b.tabIndex = on ? 0 : -1; } };
-  set("cams", "cam", free ? "free" : "video"); set("modes", "mode", ascii ? "ascii" : "solid"); set("views", "view", look.on ? "now" : view); $("views").hidden = $("viewtag").hidden = look.on || !state || view === "now" && !dirty(); $("modes").hidden = !look.on; $("marks").hidden = !free || !ascii; $("walls").hidden = !free;
+  const free = look.on && !look.own, ascii = (look.on ? look.mode : reel.mode) === "ascii", set = (box, name, v) => { for (const b of $(box).children) { const on = b.dataset[name] === v; b.setAttribute("aria-checked", on); b.tabIndex = on ? 0 : -1; } };
+  set("cams", "cam", free ? "free" : "video"); set("modes", "mode", ascii ? "ascii" : "solid"); set("views", "view", look.on ? "now" : view); $("views").hidden = $("viewtag").hidden = look.on || !state || view === "now" && !dirty(); $("modes").hidden = !state?.live; $("marks").hidden = !free || !ascii; $("walls").hidden = !free;
   if (free || !ascii) look.slim = false; $("space").classList.toggle("slim", look.slim); { const [x, y, w, h] = look.slim ? crop() : []; $("gl").style.clipPath = look.slim ? `inset(${y}px calc(100% - ${x + w}px) calc(100% - ${y + h}px) ${x}px)` : ""; } $("lookdock").hidden = !free; $("tree").hidden = !look.on || look.slim;      // the list would push the picture aside
 }
 async function cam(v) {
@@ -257,6 +259,7 @@ async function cam(v) {
   if (!look.on) return; if (!way.on) return tab(false); home();
 }
 async function mode(v) {
+  if (reel.comparing()) return reel.turn(v);
   if (isFree()) look.liked = v;
   memo.close(); hint(""); play(false);
   if (v === "ascii") return !look.on ? undefined : look.own && !way.on ? tab(false) : modeOf("ascii");
@@ -265,9 +268,9 @@ async function mode(v) {
 const isFree = () => look.on && !look.own;
 function shortcut(key) {                                        // keys that work in every view
   if (!state.live) return;
-  if (key === "0") cam(isFree() ? "video" : "free"); else if (key === "z") mode(!look.on || look.mode === "ascii" ? "solid" : "ascii"); else if (key === "p") memo.side(memo.at === "camera" ? "values" : "camera"); else if (key === "b") box(); else if (key === " ") toggle();
+  if (key === "0") cam(isFree() ? "video" : "free"); else if (key === "z") mode((look.on ? look.mode : reel.mode) === "ascii" ? "solid" : "ascii"); else if (key === "p") memo.side(memo.at === "camera" ? "values" : "camera"); else if (key === "b") box(); else if (key === " ") toggle();
 }
-function toggle() { if (!look.on) return watch(frame).then(() => { if (look.playing) hint(T.playHint, 7000); }); memo.close(); play(); }
+function toggle() { if (look.on && (look.mode === "solid" || way.on)) { memo.close(); return play(); } if (!reel.asked()) memo.close(); reel.toggle(); }      // in the way it is shown: solid, or as characters (reel.js)
 async function box() {                                          // draw a box: on the video when that is on the screen, else on the free view
   if (look.on && look.tool === "box") { pickTool("orbit"); return unbox(); }
   memo.close(); play(false); if (memo.at === "camera") await memo.side("wishes"); look.came = !look.on; if (!look.on) { await tab(true); if (!S()?.head) return; modeOf("ascii"); }
@@ -287,7 +290,7 @@ async function point(x, y) {                                    // as shares of 
 /* ---- in and out ---- */
 
 async function tab(on, trial) {
-  if (on === look.on || !state) return;
+  if (on === look.on || !state) return; if (reel.on) reel.end();
   if (on && !state.live) { note("tab", T["no-blender"]); return; }
   play(false); if (on) look.own = true; look.on = on; document.body.classList.toggle("looking", on);
   $("panes").hidden = $("dock").hidden = on; $("space").hidden = !on; if (!on) look.slim = false; bar();

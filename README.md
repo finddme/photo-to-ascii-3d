@@ -212,7 +212,7 @@ project without its location and camera data.
 The picture is either the *Video* or *Free view*: go round the scene from any
 side and at any moment, as solid shapes drawn by the browser, or as characters,
 drawn by Blender once the camera rests. Beside it, in a panel you can make wider or
-narrower by its edge, are five tabs:
+narrower by its edge, are four tabs:
 
 - **Adjust:** turn the values with the picture beside the photo or the saved
   version. *Save* changes only those numbers in `scene.py`.
@@ -224,9 +224,8 @@ narrower by its edge, are five tabs:
 - **Versions:** save the scene as it is under a name, as often as you like: with requests 1 and 2
   in it, and later once more with 1 to 5. Open a saved one to go on from there, set it beside the scene as it
   is now, or download its video. Each change is also recorded by itself for a while.
-- **AI Review:** press *Request review*, or save a change to the camera or the scene: Claude looks at the whole video,
-  lists what it saw and suggests what would make it better. Click
-  a time to play that part, try a suggestion with one click, then save it or undo it.
+  Play a comparison and both sides run together, at the same moment, as characters or in 3D (the switch at the
+  top). The pictures are drawn as it plays: a few at first, then smoother, and the next time at once.
 - **Chat:** say what should change, for the whole picture, a box you draw (*Select area*, below the message) or an object
   you click in the picture; send as many as you like, and go on with "a bit more" after an answer.
   Claude works on a copy for each one, and you see it at work: what it says, the
@@ -234,6 +233,9 @@ narrower by its edge, are five tabs:
   round in the draft, and apply only the ones you want: 1 and 4 of five, say.
   An applied one can be taken out again later without touching the others.
   Requests you no longer need can be deleted; the scene stays as it is.
+- **AI review**, a button under the chat: Claude looks at the whole video, lists what it saw and suggests what
+  would make it better; it also does so after you save a change to the camera or the scene. Click a time to play
+  that part, try a suggestion with one click, then save it or undo it, or write back about the review.
 
 The chat reaches the Claude Code session that opened the studio, so keep that one
 open; permissions are still asked there. Its steps are shown by hooks that run only

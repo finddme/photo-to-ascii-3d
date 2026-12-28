@@ -323,24 +323,29 @@ main:has(#review:not([hidden])) :is(#panes, #space) { visibility: hidden; }     
 #wayplay { align-self: start; min-height: 32px; padding: 0 13px; border-radius: var(--r); background: var(--raise); }
 #wayplay:hover { background: var(--rise2); }
 
-/* what the agent found */
-#found { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 12px; padding: 0 20px 16px; font-size: 13px; scrollbar-width: thin; scrollbar-color: #5d6168 transparent; }
-#found ol { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
-#foundlead { color: var(--soft); }
-#foundlead.bad, #foundnote.bad { color: var(--bad); }
-.old :is(#foundtext, #founditems, #foundhead, #foundtips) { opacity: .55; }      /* about an earlier scene, or a new one is on its way */
-#foundnote { color: var(--soft); }
-#foundask { flex: none; min-height: 40px; border-radius: var(--r); background: var(--main); color: #1f1b18; font-weight: 600; }
-#foundask:hover { background: #fff; }
-#foundoff { flex: none; align-self: center; }
-#foundask:disabled { opacity: 1; background: var(--raise); color: var(--soft); }
-#foundwork { display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; }
-#founditems li { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 11px; align-items: start; }
-#founditems p { grid-column: 2; }
+/* a review by the agent, in the talk */
+#foundask { grid-column: 2; justify-self: start; display: flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 11px 0 7px; border-radius: var(--r); color: var(--soft); white-space: nowrap; }
+#foundask:hover:enabled { background: var(--raise); color: var(--text); }
+.rev { padding: 0 4px 2px; }
+.rev .card { justify-self: stretch; gap: 12px; font-size: 13.5px; }
+.rev ol { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.rev .points li { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 11px; align-items: start; }
+.rev .points li > p { grid-column: 2; }
+.rev .points li > p:only-child { grid-column: 1 / -1; }
+.rev h2 { margin: 2px 0 -4px; font-size: 13px; }
+.rev .card > .with { color: var(--soft); }
+.rev .shut { display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 9px 13px; border-radius: 12px; background: var(--card); text-align: left; }
+.rev .shut:hover { background: var(--rise); }
+.rev .shut b { flex: none; font-weight: 600; }
+.rev .shut span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--soft); }
+.revask { display: grid; gap: 9px; padding: 0 4px 2px; }
+.revask .deaf { color: var(--bad); }
+.rev header { display: flex; justify-content: space-between; align-items: center; margin: -4px 0 -6px; }
+.rev em { color: var(--soft); font-size: 12px; font-style: normal; }
+.rev header .link { margin-right: -8px; }
 .when { padding: 1px 0; border-radius: var(--r); background: var(--raise); font-size: 12px; line-height: 20px; font-variant-numeric: tabular-nums; }
 .when:hover:enabled { background: var(--rise2); }
 .warn .when { color: var(--bad); }
-#foundhead { margin-top: 4px; }
 .tip { display: grid; gap: 7px; padding: 11px 0 3px; border-top: 1px solid var(--line); }
 .tip h3 { margin: 0; font-size: 13px; }
 .tip p { color: var(--soft); }
@@ -367,12 +372,12 @@ main:has(#review:not([hidden])) :is(#panes, #space) { visibility: hidden; }     
 #memotop { display: grid; gap: 7px; }
 #memotop > div, #follow { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 #follow { padding: 5px 10px; border-radius: var(--r); background: var(--line); }
-#memoline { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+#memoline { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: end; }
 #memotext { grid-column: 1 / -1; min-height: 44px; resize: none; scrollbar-width: thin; }
 #boxtool { justify-self: start; display: flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 11px 0 7px; border-radius: var(--r); color: var(--soft); }
 #boxtool:hover { background: var(--raise); color: var(--text); }
 #boxtool[aria-pressed=true] { background: rgb(255 255 255 / .12); color: var(--pick); }
-#memosend { grid-column: 2; min-height: 32px; padding: 0 17px; border-radius: var(--r); background: var(--raise); }
+#memosend { grid-column: 3; min-height: 32px; padding: 0 17px; border-radius: var(--r); background: var(--raise); }
 #memosend:enabled { background: var(--main); color: #1f1b18; font-weight: 600; }
 #wishscroll { padding: 0 14px 14px; }
 #wishlist { display: grid; gap: 16px; }
@@ -499,11 +504,10 @@ body { grid-template-rows: 72px minmax(0, 1fr); gap: 0; padding: 0 20px 20px 24p
 /* raised, sunken */
 #make, #help, #undo, #redo, .acts button, #wishapply, #wishdrop, #wayplay, #pending, .when, footer > button, #retry, #retry:hover { border-radius: var(--r); background: var(--rise); box-shadow: var(--up); }
 :is(#make, #help, #undo, #redo, .acts button, #wishdrop, #wayplay, #pending, .when, footer > button):hover:enabled { background: var(--rise2); }
-:is(#make, #help, #undo, #redo, .acts button, #wishapply, #wishdrop, #memosend, #foundask, #wayplay, .when, footer > button):active:enabled { transform: translateY(1px); box-shadow: var(--well); }
+:is(#make, #help, #undo, #redo, .acts button, #wishapply, #wishdrop, #memosend, #wayplay, .when, footer > button):active:enabled { transform: translateY(1px); box-shadow: var(--well); }
 button:disabled { opacity: .45; }
-#foundask, .acts .go:enabled, #wishapply:enabled, #memosend:enabled, footer > .main:enabled { border-radius: var(--r); background: var(--main); color: #17181b; box-shadow: var(--up); }
-:is(#foundask, .acts .go, #wishapply, #memosend, footer > .main):hover:enabled { background: #fff; }
-#foundask:disabled { background: var(--rise); color: var(--soft); }
+.acts .go:enabled, #wishapply:enabled, #memosend:enabled, footer > .main:enabled { border-radius: var(--r); background: var(--main); color: #17181b; box-shadow: var(--up); }
+:is(.acts .go, #wishapply, #memosend, footer > .main):hover:enabled { background: #fff; }
 .acts button, #wayplay, #wishapply, #wishdrop { min-height: 32px; padding: 0 13px; font-weight: 500; }
 .choice, #sides { gap: 2px; padding: 3px; border: 0; border-radius: 11px; background: var(--field); box-shadow: var(--well); }
 .choice button, #sides button { margin: 0; padding: 6px 15px; border: 0; border-radius: 8px; font-weight: 500; }
@@ -571,8 +575,8 @@ body.comparing #work, main:has(#review:not([hidden])) #work { left: 14px; top: a
 #play:active { transform: translateY(1px); }
 #clock { font-size: 14px; font-weight: 600; }
 #film { position: absolute; z-index: 3; left: 50%; bottom: calc(100% - 4px); transform: translate(-50%, 6px); max-width: 100%; padding: 10px; gap: 7px; border-radius: 14px; background: var(--glass); backdrop-filter: var(--blur); box-shadow: var(--float); opacity: 0; visibility: hidden; transition: opacity .15s, transform .15s, visibility .15s; }
-#time:is(:hover, :focus-within) #film { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
-#time:has(#photo:hover) #film, #time:has(#play:hover):not(:focus-within) #film { opacity: 0; visibility: hidden; }
+#time:is(:hover, :has(:focus-visible)) #film { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
+#time:has(#photo:hover) #film, #time:has(#play:hover):not(:has(:focus-visible)) #film { opacity: 0; visibility: hidden; }
 #film img { height: 72px; border-radius: 5px; }
 #time.few #film { position: static; transform: none; opacity: 1; visibility: visible; background: none; box-shadow: none; }
 #photo { position: absolute; left: 5px; bottom: calc(100% + 24px); width: 156px; padding: 0; border: 0; border-radius: 6px; overflow: hidden; background: #17181b; box-shadow: 0 0 0 1px #000, 0 0 0 4px #17181b, 0 0 0 5px rgb(255 255 255 / .16), 0 14px 24px -10px #000; }
@@ -594,7 +598,7 @@ aside { padding-top: 14px; overflow: hidden; }
 #tree { width: 236px; margin-right: 24px; padding: 18px 10px 10px; }
 #split { margin-left: -18px; }
 #split::after { background: var(--dim); }
-#lead, #waylead, #foundlead { font-size: 13px; }
+#lead, #waylead { font-size: 13px; }
 #lead { padding: 0 22px 12px; }
 #knobs { padding: 0 20px 8px; }
 .knob { margin: 0; padding: 13px 0 14px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; }
@@ -615,9 +619,8 @@ footer { padding: 14px; }
 footer > button { min-height: 40px; }
 #waypoint { padding: 14px 16px 16px; border: 0; border-radius: 12px; background: var(--card); box-shadow: inset 0 1px 0 rgb(255 255 255 / .09); }
 #waypoint h3 { font-size: 14.5px; }
-.tip { padding: 13px 15px 15px; border: 0; border-radius: 12px; background: var(--card); box-shadow: inset 0 1px 0 rgb(255 255 255 / .09); }
+.tip { padding: 13px 0 3px; }
 .tip h3 { font-size: 14.5px; }
-#foundtext { font-size: 14px; }
 #pending, .gone { margin: 0 16px 14px; padding: 9px 16px; }
 .gone { border-radius: var(--r); background: var(--field); box-shadow: var(--well); }
 

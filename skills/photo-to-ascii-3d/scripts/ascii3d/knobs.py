@@ -5,6 +5,7 @@ rebuild  a constant of the scene itself: needs a new render
 """
 import ast
 import hashlib
+import json
 import sys
 
 INSTANT = {"exposure", "gamma", "floor", "saturation", "edge_min", "crease_min", "crease", "gap", "gap_rel", "glint_at",
@@ -53,6 +54,33 @@ def put(render, target, value):
         return False
     box[key] = tidy(target, value)
     return True
+
+
+def written(src):
+    """The converter's values of RENDER as they stand in this code, or None when one of them is computed."""
+    got = {}
+
+    def take(key, value):
+        if key in INSTANT | OVERLAYS:
+            got[key] = json.loads(json.dumps(ast.literal_eval(value)))      # tuples become lists, as in meta.json
+    try:
+        for n in ast.walk(ast.parse(src)):
+            for t in n.targets if isinstance(n, ast.Assign) else [n.target] if isinstance(n, (ast.AugAssign, ast.AnnAssign)) else []:
+                names = [x.id for x in ast.walk(t) if isinstance(x, ast.Name)]
+                if "RENDER" not in names:
+                    continue
+                if isinstance(n, ast.Assign) and isinstance(t, ast.Name) and isinstance(n.value, ast.Dict):
+                    for k, v in zip(n.value.keys, n.value.values):
+                        take(ast.literal_eval(k), v)
+                elif isinstance(n, ast.Assign) and isinstance(t, ast.Subscript) and isinstance(t.value, ast.Name):
+                    take(ast.literal_eval(t.slice), n.value)
+                else:
+                    return None
+            if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and isinstance(n.func.value, ast.Name) and n.func.value.id == "RENDER" and n.func.attr in ("update", "setdefault", "pop"):
+                return None
+    except (ValueError, TypeError):
+        return None
+    return got
 
 
 class _Blank(ast.NodeTransformer):

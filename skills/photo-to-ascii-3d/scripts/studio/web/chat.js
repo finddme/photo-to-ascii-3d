@@ -30,7 +30,7 @@ const talk = {
     const all = [...n.talk.map(t => ({ kind: t.who, ...t })), ...n.steps.map((s, k) => ({ ...s, kind: "step", k })), ...talk.live(n.id)].map((s, i) => [s, i]).sort((a, b) => a[0].at - b[0].at || a[1] - b[1]).map(x => x[0]), out = []; let work = [], first = true, round = 0;
     const flush = going => { if (!work.length && !going) return; const made = talk.work(work, n, going); work = []; if (going) return out.push(...made); const real = made.filter(e => e.textContent || e.querySelector("img")); if (!real.length) return; const d = make("details", "past"); d.append(make("summary", "", L.didAll(real.length)), ...real); trace.fold(d, n.id + "r" + round); out.push(d); };
     for (const s of all) {
-      if (s.kind === "me") { flush(false); const b = make("div", "mine" + (first ? " first" : "")); b.append(make("p", "", s.text)); if (first) b.append(make("small", "", T.request(n.id) + ", " + T.sentWith(seconds(n.frame), !!n.box, [...new Set(n.parts)].join(", ")))); first = false; out.push(b); }
+      if (s.kind === "me") { flush(false); const b = make("div", "mine" + (first ? " first" : "")); b.append(make("p", "", s.text)); if (first) b.append(make("small", "", T.request(n.id) + ", " + (n.review ? T.followReview + ", " : "") + T.sentWith(seconds(n.frame), !!n.box, [...new Set(n.parts)].join(", ")))); first = false; out.push(b); }
       else if (s.kind === "agent") { flush(false); round++; out.push(make("p", "reply", s.text)); }
       else work.push(s);
     }
@@ -84,10 +84,7 @@ const talk = {
     const card = make("div", "card"); if (n.changed || !chat) card.append(make("em", "", T.status[n.status])); card.append(reply); if (with_) card.append(with_); if (acts.firstChild) card.append(acts); col.append(card); return li;
   },
   system() {                                                    // what is not about one request: the look at a saved scene
-    const d = found.data, out = [], line = (at, ...what) => { const li = make("li", "sys"); li.append(...what); out.push({ at, el: li }); };
-    if (d?.last && !d.last.old) { const b = make("button", "link", T.foundOpen); b.type = "button"; b.addEventListener("click", () => memo.side("found")); line(d.last.at, make("p", "", T.foundChat), b); }
-    if (d?.busy) line(Infinity, make("p", "", T.foundBusy), ...talk.work(talk.live(0).filter(s => s.at >= d.since), { id: 0 }, true));
-    if (d?.waiting) line(Infinity, make("p", "", memo.listening === "busy" ? T.foundQueue : T.foundWaits));
+    const out = found.lines(), line = (at, ...what) => { const li = make("li", "sys"); li.append(...what); out.push({ at, el: li }); };
     const v = video.data; if (v && video.going(v)) line(Infinity, ...video.lines(v).filter(Boolean).map(t => make("p", "", t))); else if (v?.state === "done" && v.at) line(v.at, make("p", "", T.makeDone(v.file)));
     const s = memo.sending; if (s) { const b = make("div", "mine"); b.append(make("p", "", s.text), make("small", "", T.sending)); const li = make("li", "sendline"); li.append(b); out.push({ at: Infinity, el: li }); }
     return out;
@@ -95,7 +92,7 @@ const talk = {
 
   draw() {
     if (!state) return;
-    found.work(); const box = $("wishscroll"), low = box.scrollHeight - box.scrollTop - box.clientHeight < 60, act = document.activeElement, li0 = act?.closest?.("#wishlist li"), f = li0 && act.dataset.f, id0 = li0?.dataset.id, was = $("wishlist").childElementCount;
+    found.button(); const box = $("wishscroll"), low = box.scrollHeight - box.scrollTop - box.clientHeight < 60, act = document.activeElement, li0 = act?.closest?.("#wishlist li"), f = li0 && act.dataset.f, id0 = li0?.dataset.id, was = $("wishlist").childElementCount;
     const threads = memo.items.map(n => {
       const seen = talk.steps.findLast(s => s.note === n.id)?.seq, key = JSON.stringify([n, seen, talk.at(n) && talk.behind, memo.open === n.id && [memo.step, memo.diff, memo.info[memo.key(n)]], memo.trial === n.id, memo.busy, memo.picking, memo.checked.has(n.id), talk.short(n), talk.short(n) && !!memo.info[memo.key(n)]]);
       let k = talk.kept.get(n.id); if (k?.key !== key) { const el = talk.thread(n); el.dataset.id = n.id; k = { key, el }; talk.kept.set(n.id, k); }
@@ -105,9 +102,11 @@ const talk = {
     if (list.length !== now.length || list.some((e, i) => e !== now[i])) $("wishlist").replaceChildren(...list);
     trace.tick(); if (f) $("wishlist").querySelector(`li[data-id="${id0}"] [data-f="${CSS.escape(f)}"]`)?.focus({ preventScroll: true });
     if (low || talk.jump || !was) { box.scrollTop = box.scrollHeight; talk.jump = false; }
+    if (found.fresh) { if (low) talk.see = "r" + found.fresh; found.fresh = null; }
     if (talk.see) {                                              // the one that was opened: its buttons are at its end
       const li = $("wishlist").querySelector(`li[data-id="${talk.see}"]`), a = li?.getBoundingClientRect(), b = box.getBoundingClientRect(); talk.see = null;
-      if (a && a.bottom > b.bottom) box.scrollTop += a.bottom - b.bottom + 8; else if (a && a.top < b.top) box.scrollTop += a.top - b.top - 4;
+      if (a && li.classList.contains("rev") && a.height > b.height) box.scrollTop += a.top - b.top - 4;      // too long to be seen at once: from its start
+      else if (a && a.bottom > b.bottom) box.scrollTop += a.bottom - b.bottom + 8; else if (a && a.top < b.top) box.scrollTop += a.top - b.top - 4;
     }
   },
 };

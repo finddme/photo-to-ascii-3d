@@ -13,7 +13,7 @@ with a box on a part or without. You work with files and a few commands; the pag
 | `run.py studio-step studio.json ID "TEXT"` | one line on the page: what you are doing about request ID |
 | `run.py studio-look studio.json ID ["TEXT"] [--frames 60,180]` | draws your draft for request ID from where it was made, prints the paths (needs Blender). The page shows the picture as a step, with TEXT. `--frames` adds moments of the video |
 | `run.py studio-reply studio.json ID "TEXT"` | your answer to request ID; the page then shows before and after |
-| `run.py studio-review studio.json FILE` | after a save, or when the user asks for it: shows what you found on the page (tab "AI Review"), with suggestions the user can try with one click |
+| `run.py studio-review studio.json FILE` | after a save, or when the user asks for it: shows what you found in the studio's chat, with suggestions the user can try with one click |
 | `run.py restyle scene.py --out out` | the mp4 again after converter values changed (needs the passes of a full render) |
 
 The server needs test frames (`run.py test`). In Docker add `--host 0.0.0.0`
@@ -223,7 +223,8 @@ the knobs or the camera path; what neither can do goes into `text` or `items`, s
   and a save comes to you as a `save` event like any other.
 - Suggest only what you have rendered: put the values into a copy of the scene, run `test` there, and look.
   Offer the way back to the values before the save when the change was large (`before` of the event).
-- When nothing is wrong, send that: `text` alone. A new review replaces the last one.
+- When nothing is wrong, send that: `text` alone. Reviews stay in the chat in their order; the page opens the newest and folds the ones before it.
+- When the user goes on about a review, it comes as a `note` with `review` (what you had written). A question gets an answer with `studio-reply` and no change.
 
 **`note`**: a request. Several can be open at once, and the user decides about each
 one alone: they may take 1 and 4 and leave 2, 3 and 5. So **every request has its
@@ -300,7 +301,7 @@ The words of the page itself are English, or Korean when the user chose that und
 
 | Event | What it means and what to do |
 |---|---|
-| `review` | the user pressed "Request review" (tab "AI Review"). As after a `save`: look at the whole video as the scene is saved now, with new test frames when `scene.py` is newer than they are, and send `studio-review`, also when nothing is wrong. Requests that are open come first |
+| `review` | the user pressed "AI review" under the chat. As after a `save`: look at the whole video as the scene is saved now, with new test frames when `scene.py` is newer than they are, and send `studio-review`, also when nothing is wrong. Requests that are open come first |
 | `render` | the user pressed "Make video" at the top of the page, saw how long it takes and confirmed: that is the yes of gate B for the scene as it is saved. Check that no other render writes into the folder, start `run.py render scene.py --out out` in the background, and run `studio-wait` again at once: the page counts the frames in `out/passes` itself. Open requests go on meanwhile and are not part of the video. When the render has ended, look at a few of the pictures in `out/frames`, spread over the video. The page says by itself that the video is ready; send a `studio-review` when you see something wrong in it. The previous mp4 is kept in `out/studio/history`. If the render fails, say so with `studio-review` (`text` alone): the page only notices after 30 minutes without a new frame |
 | `cancel` | the user took back a button press; `what` is `review` or `render`. Stop that work: for a render end the process you started, and nothing else. Send no review |
 | `applied` | the change is in `scene.py` now. Make test frames again, but only once: when no request is open any more (none with you, none waiting for the user), or the user says they are done. `run.py test scene.py --out out --frames 1,60,120`, with the frame numbers that `out/test/frames` has now. Look at `sheet.png` and `color.png`: requests that were fine alone can clash together. The page reads the new frames by itself |
@@ -329,4 +330,4 @@ reply when you expect it.
 - change or delete anything in `out/studio/versions/`: those are the user's saved versions;
 - edit `scene.py` or `studio.json` themselves while the studio is open, except when
   the user asks for it in the chat: the page refuses to save over a changed file;
-- write into `out/studio/` yourself, except the files named in `edit`.
+- write into `out/studio/` yourself, except the files named in `edit`. (`out/studio/motion/` holds the pictures of the page's playback; the studio throws old ones away itself.)
