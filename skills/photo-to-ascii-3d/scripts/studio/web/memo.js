@@ -82,7 +82,7 @@ const memo = {
         l.append(c, make("span", "", g.label), make("small", "", T.share(p.objects.length, g.count))); li.append(l); return li;
       }));
     }
-    $("memosend").textContent = memo.busy === "send" ? T.sending : T.send; $("memosend").disabled = !!memo.busy || !$("memotext").value.trim();
+    $("memosend").textContent = memo.busy === "send" ? T.sending : T.send; $("memosend").disabled = !memo.can();
     memo.list();
   },
 
@@ -95,7 +95,7 @@ const memo = {
     $("wishall").textContent = all ? T.pickNone : T.pickAll; $("wishapply").disabled = !on.length || !!memo.busy; $("wishapply").hidden = !can.length;
     $("wishdrop").disabled = !!memo.busy || !some.length; $("wishdrop").textContent = T.remove(some.length); $("wishapply").textContent = memo.busy === "applied" ? T.applying : T.keepAll(on.length);
     const r = found.follow(), f = memo.follow(); $("follow").hidden = !r && !f; if (r || f) $("followtext").textContent = r ? T.followReview : T.follow(f.id);
-    const g = memo.aim(); $("aim").hidden = g === null; if (g !== null) $("aimtext").textContent = S().head.groups[g].label; $("memotext").placeholder = memo.draft || g !== null ? T.memoAsk : T.talkAsk;
+    const g = memo.aim(); $("aim").hidden = g === null; if (g !== null) $("aimtext").textContent = S().head.groups[g].label; $("memotext").placeholder = given.list.length ? T.givenAsk : memo.draft || g !== null ? T.memoAsk : T.talkAsk;
     talk.draw(); memo.sides(); if (state) memo.title(); memo.compare(); video.show(); memo.warm();
   },
   follow() {                                                    // which answered request the next message goes on with
@@ -105,13 +105,14 @@ const memo = {
 
   /* ---- what the user does ---- */
 
+  can: () => !memo.busy && !!$("memotext").value.trim() && !given.busy(),
   async send() {
-    const g = memo.aim(), d = memo.draft || (g === null ? null : { box: null, parts: [memo.about(g)], frame: look.when, view: posed() }), r = found.follow(), f = memo.follow(), text = $("memotext").value.trim(), here = look.on && S()?.head; if (!text || memo.busy) return;
-    memo.busy = "send"; memo.sending = { text, to: f?.id }; $("memotext").value = ""; memo.grow(); talk.jump = true; memo.show();
+    const g = memo.aim(), d = memo.draft || (g === null ? null : { box: null, parts: [memo.about(g)], frame: look.when, view: posed() }), r = found.follow(), f = memo.follow(), text = $("memotext").value.trim(), here = look.on && S()?.head, pics = given.list; if (!memo.can()) return;
+    memo.busy = "send"; memo.sending = { text, to: f?.id, pics }; given.set([]); $("memotext").value = ""; memo.grow(); talk.jump = true; memo.show();
     try {
-      const had = memo.all.map(n => n.id), s = f ? await api("/api/more", { id: f.id, text }) : await api("/api/note", { text, values: changed(), frame: d ? d.frame : here ? look.when : frame, review: r?.id, view: d ? d.view : here ? posed() : { own: true, hide: [], hidden: [] }, box: d?.box || null, picks: d ? d.parts.filter(p => p.on).flatMap(p => p.objects) : [] });
+      const had = memo.all.map(n => n.id), s = f ? await api("/api/more", { id: f.id, text, given: pics.map(p => p.id) }) : await api("/api/note", { text, given: pics.map(p => p.id), values: changed(), frame: d ? d.frame : here ? look.when : frame, review: r?.id, view: d ? d.view : here ? posed() : { own: true, hide: [], hidden: [] }, box: d?.box || null, picks: d ? d.parts.filter(p => p.on).flatMap(p => p.objects) : [] });
       memo.sending = null; memo.sent = f ? f.id : s.notes.findLast(n => !had.includes(n.id))?.id; memo.draft = null; if (g !== null) S().selected = null; talk.jump = true; note("memo", ""); if (d) pickTool("orbit"); memo.busy = ""; if (memo.trial) memo.leave(); memo.told(s.notes, s.listening); outline(); unbox();
-    } catch (e) { note("memo", say(e)); memo.sending = null; if (!$("memotext").value) $("memotext").value = text; memo.grow(); }
+    } catch (e) { note("memo", say(e)); memo.sending = null; if (!$("memotext").value) $("memotext").value = text; given.set([...pics, ...given.list].slice(0, given.MOST)); memo.grow(); }
     memo.busy = ""; memo.show();
   },
   grow() { const t = $("memotext"); t.style.height = ""; t.style.height = Math.min(180, t.scrollHeight + 2) + "px"; },
@@ -159,7 +160,7 @@ const memo = {
 
   key: n => `${n.id}|${n.replied || ""}|${n.again || ""}|${["replied", "declined", "undone"].includes(n.status) ? state.revision + look.saves : ""}`,
   async pic(n, kind, step) {                                    // object urls, kept
-    const key = `${kind === "step" ? n.id : memo.key(n)}|${kind}|${step || ""}`;
+    const key = `${["step", "given"].includes(kind) ? n.id : memo.key(n)}|${kind}|${step || ""}`;
     if (!memo.pics.has(key)) memo.pics.set(key, api("/api/note-picture", { id: n.id, kind, step }).then(b => URL.createObjectURL(b)).catch(() => { memo.pics.delete(key); return ""; }));
     return memo.pics.get(key);
   },
@@ -273,6 +274,6 @@ new ResizeObserver(() => $("review").hidden || memo.stack()).observe($("port"));
 $("reviewend").title = T.closeReview; $("reviewend").setAttribute("aria-label", T.closeReview);
 $("memotext").setAttribute("aria-label", T.memoAsk); $("aimoff").title = T.unpick; $("aimoff").setAttribute("aria-label", T.unpick);
 $("followoff").addEventListener("click", () => { found.loose = found.data?.last?.id; const f = memo.follow(); if (f) memo.loose = f.id + "|" + f.replied; memo.close(true); memo.list(); $("memotext").focus(); }); $("followoff").textContent = T.followOff;
-$("memotext").addEventListener("input", () => { memo.grow(); $("memosend").disabled = !!memo.busy || !$("memotext").value.trim(); });
+$("memotext").addEventListener("input", () => { memo.grow(); $("memosend").disabled = !memo.can(); });
 $("memotext").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); memo.send(); } else if (e.key === "Escape") { e.stopPropagation(); if (!$("memotext").value.trim()) { if (memo.draft) memo.drop(); else if (memo.aim() !== null) select(null); } $("memotext").blur(); $("space").focus({ preventScroll: true }); } });
 for (const t of ["pointerdown", "keydown", "wheel"]) addEventListener(t, () => { memo.touched = performance.now(); }, { capture: true, passive: true });

@@ -30,7 +30,7 @@ const talk = {
     const all = [...n.talk.map(t => ({ kind: t.who, ...t })), ...n.steps.map((s, k) => ({ ...s, kind: "step", k })), ...talk.live(n.id)].map((s, i) => [s, i]).sort((a, b) => a[0].at - b[0].at || a[1] - b[1]).map(x => x[0]), out = []; let work = [], first = true, round = 0;
     const flush = going => { if (!work.length && !going) return; const made = talk.work(work, n, going); work = []; if (going) return out.push(...made); const real = made.filter(e => e.textContent || e.querySelector("img")); if (!real.length) return; const d = make("details", "past"); d.append(make("summary", "", L.didAll(real.length)), ...real); trace.fold(d, n.id + "r" + round); out.push(d); };
     for (const s of all) {
-      if (s.kind === "me") { flush(false); const b = make("div", "mine" + (first ? " first" : "")); b.append(make("p", "", s.text)); if (first) b.append(make("small", "", T.request(n.id) + ", " + (n.review ? T.followReview + ", " : "") + T.sentWith(seconds(n.frame), !!n.box, [...new Set(n.parts)].join(", ")))); first = false; out.push(b); }
+      if (s.kind === "me") { flush(false); const b = make("div", "mine" + (first ? " first" : "")); b.append(make("p", "", s.text)); if (s.given?.length) b.append(given.shown(s.given.map(k => memo.pic(n, "given", k)))); if (first) b.append(make("small", "", T.request(n.id) + ", " + (n.review ? T.followReview + ", " : "") + T.sentWith(seconds(n.frame), !!n.box, [...new Set(n.parts)].join(", ")))); first = false; out.push(b); }
       else if (s.kind === "agent") { flush(false); round++; out.push(make("p", "reply", s.text)); }
       else work.push(s);
     }
@@ -86,7 +86,7 @@ const talk = {
   system() {                                                    // what is not about one request: the look at a saved scene
     const out = found.lines(), line = (at, ...what) => { const li = make("li", "sys"); li.append(...what); out.push({ at, el: li }); };
     const v = video.data; if (v && video.going(v)) line(Infinity, ...video.lines(v).filter(Boolean).map(t => make("p", "", t))); else if (v?.state === "done" && v.at) line(v.at, make("p", "", T.makeDone(v.file)));
-    const s = memo.sending; if (s) { const b = make("div", "mine"); b.append(make("p", "", s.text), make("small", "", T.sending)); const li = make("li", "sendline"); li.append(b); out.push({ at: Infinity, el: li }); }
+    const s = memo.sending; if (s) { const b = make("div", "mine"); b.append(make("p", "", s.text), ...(s.pics.length ? [given.shown(s.pics.map(p => p.url))] : []), make("small", "", T.sending)); const li = make("li", "sendline"); li.append(b); out.push({ at: Infinity, el: li }); }
     return out;
   },
 

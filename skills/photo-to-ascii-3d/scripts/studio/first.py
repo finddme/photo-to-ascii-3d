@@ -31,14 +31,14 @@ class FirstError(Exception):
 
 # ---------------------------------------------------------------- the photo
 
-def clean(data):
-    """The bytes of a photo -> (bytes of the copy, "jpg" or "png")"""
+def clean(data, least=SIDES[0]):
+    """The bytes of a photo -> (bytes of the copy, "jpg" or "png"). least: pixels the shorter side needs"""
     from PIL import Image, ImageCms, ImageOps
     try:
         with Image.open(io.BytesIO(data), formats=KINDS) as im:
             if im.width * im.height > PIXELS:
                 raise FirstError("photo-large")
-            if min(im.size) < SIDES[0]:
+            if min(im.size) < least:
                 raise FirstError("photo-small", f"{im.width} x {im.height}")
             im.load()
             profile, clear = im.info.get("icc_profile"), im.has_transparency_data

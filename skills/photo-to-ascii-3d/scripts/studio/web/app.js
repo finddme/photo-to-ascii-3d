@@ -28,6 +28,7 @@ const KO = {
   why: "바꾸기 전: ", range: (a, b) => `${a}부터 ${b}까지 쓸 수 있어서 가장 가까운 값으로 맞췄어요.`, badNumber: "숫자로 적어 주세요.", oldPic: "이전 장면", filmOld: "썸네일 갱신 중",
   pending: "작성 중인 요청 이어 쓰기", remove: n => `${n}개 삭제`, removeWarn: n => `적용한 요청 ${n}개는 기록만 지워지고 장면은 그대로예요. 지운 뒤에는 그 요청만 따로 되돌릴 수 없어요.`, removeYes: "삭제", removed: n => `요청 ${n}개를 삭제했어요.`, removeUndo: "실행 취소", inCode: "코드 위치",
   keep: "적용", decline: "적용 안 함", okay: "확인", takeOut: "적용 취소", keepAll: n => `${n}개 적용`, keepNone: "적용할 요청을 선택하세요", pickAll: "전체 선택", pickNone: "선택 해제", applying: "적용하는 중…", pickOne: n => `요청 ${n} 선택`, doneHead: n => `끝난 요청 ${n}개`, steps: "진행 과정",
+  given: "참고 이미지 추가", givenTip: "참고할 이미지를 함께 보내요. 붙여넣거나 화면에 끌어 놓아도 돼요.", givenAsk: "이미지에서 무엇을 참고할까요? 예: 이 글씨체로", givenOff: "이미지 빼기", givenLarge: "크게 보기", givenMany: n => `이미지는 한 번에 ${n}장까지 보낼 수 있어요.`, "given-gone": "이미지를 찾을 수 없어요. 다시 추가해 주세요.",
   min: "분", talkAsk: "무엇을 바꿀까요?", unpick: "선택 해제", follow: n => `요청 ${n}에 이어서`, followOff: "새 요청",
   foundTag: "AI 리뷰", followReview: "AI 리뷰에 이어서",
   reloadPage: "스튜디오가 새 버전으로 다시 켜졌어요. 이 창을 새로고침해 주세요.", restart: "스튜디오가 업데이트됐어요. 스튜디오를 껐다가 다시 켠 뒤 새로고침해 주세요.",
@@ -90,6 +91,7 @@ const EN = {
   why: "Before your change: ", range: (a, b) => `Use a value from ${a} to ${b}. The nearest one was set.`, badNumber: "Type a number.", oldPic: "Earlier scene", filmOld: "Updating thumbnails",
   pending: "Continue your unsent request", remove: n => `Delete ${n}`, removeWarn: n => `${n} applied ${n === 1 ? "request" : "requests"}: only the record is deleted, the scene stays. You can no longer undo it separately.`, removeYes: "Delete", removed: n => `Deleted ${n} ${n === 1 ? "request" : "requests"}.`, removeUndo: "Undo", inCode: "Show code",
   keep: "Apply", decline: "Skip", okay: "OK", takeOut: "Undo apply", keepAll: n => `Apply ${n} selected`, keepNone: "Select what to apply", pickAll: "Select all", pickNone: "Select none", applying: "Merging and checking…", pickOne: n => `Select ${n}`, doneHead: n => `Finished requests (${n})`, steps: "Progress",
+  given: "Add a reference picture", givenTip: "Send a picture as an example. You can also paste one, or drop it on the page.", givenAsk: "What should be taken from it? For example: use this typeface", givenOff: "Remove picture", givenLarge: "Show larger", givenMany: n => `Up to ${n} pictures can go with one message.`, "given-gone": "The picture is no longer here. Please add it again.",
   min: "m", talkAsk: "What should change?", unpick: "Clear", follow: n => `Following up on ${n}`, followOff: "New request",
   foundTag: "AI review", followReview: "Following up on the AI review",
   reloadPage: "The studio restarted in a new version. Reload this page.", restart: "The studio was updated. Stop the studio program and start it again, then reload this page.",
@@ -613,4 +615,4 @@ for (const [id, t] of [["undo", T.undo], ["redo", T.redo], ["in", T.zoomIn], ["o
 $("photo").title = T.photoTip; $("phototag").textContent = T.photoTag; $("photo").addEventListener("click", () => compare("photo"));
 $("real").title = T.real; $("scrub").setAttribute("aria-label", T.time); $("film").setAttribute("aria-label", T.time); $("views").setAttribute("aria-label", T.view);
 $("awayhere").addEventListener("click", () => { opened = false; poll(); });
-addEventListener("DOMContentLoaded", () => { keys(); poll(); if (project) shelf.drops(null); });
+addEventListener("DOMContentLoaded", () => { keys(); poll(); shelf.drops(null, given.add); });

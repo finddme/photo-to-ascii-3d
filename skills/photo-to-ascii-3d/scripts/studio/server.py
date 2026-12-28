@@ -23,12 +23,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from studio import ask, film, first, making, manifest, mirror, notes, reel, review, session, shelf, versions
+from studio import ask, film, first, given, making, manifest, mirror, notes, reel, review, session, shelf, versions
 
 WEB = Path(__file__).resolve().parent / "web"
 PAGE, HOME, FIRST = ("index.html", "text/html"), ("home.html", "text/html"), ("first.html", "text/html")
 STATIC = {"/base.js": ("base.js", "text/javascript"), "/shelf.js": ("shelf.js", "text/javascript"), "/home.js": ("home.js", "text/javascript"), "/record.js": ("record.js", "text/javascript"), "/trace.js": ("trace.js", "text/javascript"), "/clip.js": ("clip.js", "text/javascript"), "/first.js": ("first.js", "text/javascript"), "/app.js": ("app.js", "text/javascript"), "/space.js": ("space.js", "text/javascript"),
-          "/look.js": ("look.js", "text/javascript"), "/memo.js": ("memo.js", "text/javascript"), "/way.js": ("way.js", "text/javascript"), "/chat.js": ("chat.js", "text/javascript"), "/review.js": ("review.js", "text/javascript"), "/film.js": ("film.js", "text/javascript"), "/split.js": ("split.js", "text/javascript"), "/versions.js": ("versions.js", "text/javascript"), "/reel.js": ("reel.js", "text/javascript"), "/style.css": ("style.css", "text/css")}
+          "/look.js": ("look.js", "text/javascript"), "/memo.js": ("memo.js", "text/javascript"), "/given.js": ("given.js", "text/javascript"), "/way.js": ("way.js", "text/javascript"), "/chat.js": ("chat.js", "text/javascript"), "/review.js": ("review.js", "text/javascript"), "/film.js": ("film.js", "text/javascript"), "/split.js": ("split.js", "text/javascript"), "/versions.js": ("versions.js", "text/javascript"), "/reel.js": ("reel.js", "text/javascript"), "/style.css": ("style.css", "text/css")}
 LOCAL = {"127.0.0.1", "localhost"}
 STATIC |= {f"/{n}": (n, "font/woff2") for n in (f"Pretendard-{w}.subset.woff2" for w in ("Regular", "Medium", "SemiBold"))}
 MAX_BODY, MAX_NOTE = 64 * 1024, 1024 * 1024               # a note lists the objects it is about
@@ -409,8 +409,8 @@ class Studio:
             review.cancel(self.project.out)
         return self.state()
 
-    def more(self, n, text):
-        notes.more(self.project.out, n, text)
+    def more(self, n, text, added=None):
+        notes.more(self.project.out, n, text, given.claim(self.project.out, added))
         return self.state()
 
     def _end_trial(self):
@@ -733,10 +733,12 @@ class Handler(BaseHTTPRequestHandler):
         if not self._allowed():
             return
         size = self.headers.get("Content-Length", "")
-        if self.path == "/api/photo":
+        if self.path in ("/api/photo", "/api/given"):
             if not size.isdigit() or int(size) > first.MOST:
                 return self._refuse(413, "photo-large")
             data = self.rfile.read(int(size))
+            if self.path == "/api/given":
+                return self._answer(lambda: {"given": given.take(self._studio().project.out, data)})
             return self._answer(lambda: self.desk.take(data, unquote(self.headers.get("X-Studio-Name", ""))))
         if not size.isdigit() or int(size) > (MAX_NOTE if self.path == "/api/note" else MAX_BODY):
             return self._refuse(413, "bad-request")
@@ -785,7 +787,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/note":
             return self._answer(lambda: s.alone(lambda p: p.note(d)) and s.state())
         if path == "/api/more":
-            return self._answer(lambda: s.more(d.get("id"), d.get("text")))
+            return self._answer(lambda: s.more(d.get("id"), d.get("text"), d.get("given")))
         if path == "/api/review":
             return self._answer(lambda: s.compare(d.get("id"), bool(d.get("ahead"))))
         if path == "/api/note-picture":

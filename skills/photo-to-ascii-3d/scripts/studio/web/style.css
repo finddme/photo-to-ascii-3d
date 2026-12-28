@@ -871,3 +871,24 @@ body.home { display: block; height: auto; min-height: 100%; padding: 0 20px 40px
 #verautolist { margin-top: 8px !important; }
 #verautolist .ver { padding: 9px 0; border-radius: 0; background: none; box-shadow: none; border-top: 1px solid var(--line); }
 #verautolist h3 { font-size: 13px; font-weight: 500; }
+
+/* pictures that go with a message (given.js) */
+#given { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 4px 4px 2px; list-style: none; }
+#given li { position: relative; }
+#given[hidden] { display: none; }
+#given .icon { position: absolute; top: -5px; right: -5px; width: 24px; height: 24px; border-radius: 50%; background: #4a4e55; box-shadow: var(--up); }
+#given .icon svg { width: 14px; height: 14px; }
+#given .coming img { opacity: .4; }
+.thumb { display: block; height: 56px; padding: 0; overflow: hidden; border-radius: var(--r); background: #8b8f96; }
+.thumb img { display: block; height: 100%; min-width: 40px; max-width: 124px; object-fit: contain; }
+.mine .given { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
+#memotext, #memotext:focus-visible { grid-row: 2; padding-right: 42px; }
+#given { grid-row: 1; }
+#givenadd { grid-row: 2; grid-column: 1 / -1; justify-self: end; align-self: start; width: 34px; height: 34px; color: var(--soft); }
+#givenadd:hover:enabled { color: var(--text); }
+#boxtool, #foundask, #memosend { grid-row: 3; }
+#boxtool, #foundask { padding-right: 4px; }
+#large { max-width: 92vw; max-height: 92vh; padding: 0; border: 0; border-radius: var(--R); background: #8b8f96; cursor: zoom-out; }
+#large img { display: block; max-width: 92vw; max-height: 92vh; object-fit: contain; }
+#large::backdrop { background: rgb(0 0 0 / .72); }
+body.over #memoline { box-shadow: var(--well), 0 0 0 2px #fff; }

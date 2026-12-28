@@ -228,6 +228,8 @@ narrower by its edge, are four tabs:
   top). The pictures are drawn as it plays: a few at first, then smoother, and the next time at once.
 - **Chat:** say what should change, for the whole picture, a box you draw (*Select area*, below the message) or an object
   you click in the picture; send as many as you like, and go on with "a bit more" after an answer.
+  Add up to four pictures as an example of what you mean, a typeface or a mood say: with the picture button, by pasting,
+  or by dropping them on the page. Like the photo they stay in the project folder, without their location and camera data, and Claude Code reads them.
   Claude works on a copy for each one, and you see it at work: what it says, the
   steps it takes, the lines it changes, and pictures on the way. Compare before and after, walk
   round in the draft, and apply only the ones you want: 1 and 4 of five, say.

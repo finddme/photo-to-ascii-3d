@@ -24,7 +24,7 @@ from PIL import Image, ImageDraw, ImageOps
 from ascii3d import knobs
 from ascii3d.convert import DEFAULT, Converter, load
 from blender import campath
-from studio import film, making, manifest, merge, notes, patch, review, session
+from studio import film, given, making, manifest, merge, notes, patch, review, session
 from studio.blender import Blender, BlenderError
 
 FOLDERS = ("test/passes", "previz/passes", "passes")    # where run.py leaves passes
@@ -524,6 +524,7 @@ class Project:
             raise StudioError("bad-request", "view")
         if on is not None and not review.about(self.out, on):
             raise StudioError("bad-request", "review")
+        added = given.claim(self.out, d.get("given"))
         with self.lock:
             files = {self.path, self.m["code"], self.m["scene"]}
             if self.m["code"].read_bytes().decode("utf-8") != self.src:
@@ -550,7 +551,7 @@ class Project:
                     "cut_at": [[round(float(x), 4) for x in self.centers[i]] for i in view.get("cut") or [] if type(i) is int and 0 <= i < len(self.members)]}
             shot, colour = Image.fromarray(got["image"]), self._colour(got)
             pictures = {"ascii.png": self._png(shot), "marked.png": self._png(self._mark(colour, box, here)), "before.jpg": self._jpeg(shot)[0], "cells.npz": self._npz(cells, here)}
-            return notes.create(self.out, note, self.path.parent, files, pictures)
+            return notes.create(self.out, note, self.path.parent, files, pictures, added)
 
     @staticmethod
     def _png(im):
@@ -657,6 +658,8 @@ class Project:
             p = d / "before-now.jpg"
         if kind == "step" and type(k) is int and k > 0:
             p = d / "steps" / f"{k:03d}.jpg"
+        if kind == "given" and type(k) is int and k > 0:
+            p = given.path(d, k)
         if kind == "after" and not p.is_file() and p.with_suffix(".png").is_file():      # answers of the first version of the studio
             return p.with_suffix(".png").read_bytes(), "image/png"
         if not p.is_file():

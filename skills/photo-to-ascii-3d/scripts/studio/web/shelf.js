@@ -49,12 +49,12 @@ const shelf = {
     shelf.say(SAY.reading, true);
     try { const r = await api("/api/photo", file); shelf.say(""); if (!location.pathname.startsWith("/new/")) sessionStorage.removeItem("studio-wish"); location.href = "/new/" + r.photo + "/"; } catch (e) { shelf.say(SAY[e.code] || SAY.unsent); }
   },
-  drops(tell) {                                                  // a photo let go anywhere on the page. tell null: not here, but it must not replace the page either
+  drops(tell, put = tell && (all => shelf.take(all.find(f => f.type.startsWith("image/")) || all[0]))) {                                                  // a photo let go anywhere on the page. put: what becomes of the files. Without it: not here, but they must not replace the page either
     if (tell) shelf.tell = tell;
-    const files = e => e.dataTransfer?.types.includes("Files"), over = on => document.body.classList.toggle("over", on && !!tell);
+    const files = e => e.dataTransfer?.types.includes("Files"), over = on => document.body.classList.toggle("over", on && !!put);
     let left; 
-    addEventListener("dragover", e => { if (!files(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = tell ? "copy" : "none"; over(true); clearTimeout(left); left = setTimeout(over, 200, false); });
-    addEventListener("drop", e => { if (!files(e)) return; e.preventDefault(); over(false); const all = [...e.dataTransfer.files], f = all.find(f => f.type.startsWith("image/")) || all[0]; if (tell && f) shelf.take(f); });
+    addEventListener("dragover", e => { if (!files(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = put ? "copy" : "none"; over(true); clearTimeout(left); left = setTimeout(over, 200, false); });
+    addEventListener("drop", e => { if (!files(e)) return; e.preventDefault(); over(false); const all = [...e.dataTransfer.files]; if (put && all.length) put(all); });
   },
 
   /* ---- in a project ---- */

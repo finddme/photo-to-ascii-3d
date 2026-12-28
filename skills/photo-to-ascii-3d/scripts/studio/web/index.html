@@ -124,7 +124,7 @@
       </div>
       <div id="aim" hidden><span id="aimtext"></span><button id="aimoff" type="button" class="icon"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.500 5.500l9 9M14.500 5.500l-9 9"/></svg></button></div>
       <div id="follow" hidden><span id="followtext"></span><button id="followoff" type="button" class="link"></button></div>
-      <div id="memoline"><textarea id="memotext" rows="2" maxlength="4000"></textarea><button id="boxtool" type="button" aria-pressed="false"></button><button id="foundask" type="button"></button><button id="memosend" type="button" class="go"></button></div>
+      <div id="memoline"><ul id="given" hidden></ul><textarea id="memotext" rows="2" maxlength="4000"></textarea><button id="givenadd" type="button" class="icon"></button><button id="boxtool" type="button" aria-pressed="false"></button><button id="foundask" type="button"></button><button id="memosend" type="button" class="go"></button></div>
     </div>
   </section>
   <section id="versions" hidden>
@@ -148,6 +148,8 @@
   <div id="gone" class="gone" hidden><span id="gonetext"></span><button id="goneback" type="button" class="link"></button></div>
 </aside>
 
+<dialog id="large"><img alt=""></dialog>
+
 <script src="/base.js"></script>
 <script src="/shelf.js"></script>
 <script src="/record.js"></script>
@@ -158,6 +160,7 @@
 <script src="/reel.js"></script>
 <script src="/look.js"></script>
 <script src="/memo.js"></script>
+<script src="/given.js"></script>
 <script src="/chat.js"></script>
 <script src="/review.js"></script>
 <script src="/film.js"></script>
