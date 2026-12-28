@@ -15,7 +15,8 @@ seconds, mp4) with real 3D depth. Claude reads the photo, measures it, infers
 the space beyond the frame, builds it in Blender, and plans a motion that
 suits the subject: a short camera move plus an event for a place, the action
 it exists for (or its making) for an object. Blender renders the passes; a
-converter turns them into a grid of characters.
+converter turns them into a grid of characters. In [the studio](#the-studio), a local
+page, you then look round the scene and change it.
 
 The skill lives in [`skills/photo-to-ascii-3d/`](skills/photo-to-ascii-3d/);
 [`SKILL.md`](skills/photo-to-ascii-3d/SKILL.md) is what Claude follows.
@@ -194,58 +195,81 @@ docker run --rm -u "$(id -u):$(id -g)" -v <repo>:/skill -v "$PWD":/work -w /work
 
 ## The studio
 
-Ask Claude to "open the studio" once there are test frames. It looks at them,
-picks three to six values that would help most, and opens a page on your
-machine (`http://127.0.0.1:8765`):
+A video is rarely right the first time. The studio is a page on your own machine where you see the
+scene, change it yourself or ask Claude to, and keep what you like. Ask Claude to "open the studio".
 
-With several projects side by side in one folder, ask for that folder: the studio then opens on a
-page with all of them, says which ones wait for your answer, and lets you go from one to
-another at the name on the top left. One is open at a time; a video being made goes on.
-The same page starts a new one: drop a photo (an empty folder is fine), say what should happen in the video, and
-press *Start*. Claude Code takes it from there and asks on the page: what the photo is about when
-that is unclear, which of two or three motions, and whether the first frames are right. Pick one, write your own, or leave the
-first two to it. While it works you see what it says and does, and the scene as it grows beside your photo; you can
-add something at any time. Your decisions stay listed there, and the
-project turns into the studio once you approve the first frames. The photo is copied into the new
-project without its location and camera data.
+<p align="center">
+  <img src="docs/images/studio-compare.webp" width="760" alt="the studio plays two versions of a fireworks video side by side; in the right one the sparks gather into 2027 Happy New Year">
+</p>
 
-The picture is either the *Video* or *Free view*: go round the scene from any
-side and at any moment, as solid shapes drawn by the browser, or as characters,
-drawn by Blender once the camera rests. Beside it, in a panel you can make wider or
-narrower by its edge, are four tabs:
+**See before and after, playing together.** Every change Claude makes is a draft first. Both
+versions run side by side at the same moment, so you judge the motion and not a still.
+Here the request was "let the sparks gather into 2027 Happy New Year".
 
-- **Adjust:** turn the values with the picture beside the photo or the saved
-  version. *Save* changes only those numbers in `scene.py`.
-- **Camera:** see the way the camera goes as a line, drag its points and
-  what it looks at, and zoom, with the video picture beside it. Only the piece
-  up to the neighbouring points bends; the full render follows the same path.
-  *Preview* shows it through the video's camera, before or after saving.
-  Every saved path stays in a list: play an older one, or go back to it.
-- **Versions:** save the scene as it is under a name, as often as you like: with requests 1 and 2
-  in it, and later once more with 1 to 5. Open a saved one to go on from there, set it beside the scene as it
-  is now, or download its video. Each change is also recorded by itself for a while.
-  Play a comparison and both sides run together, at the same moment, as characters or in 3D (the switch at the
-  top). The pictures are drawn as it plays: a few at first, then smoother, and the next time at once.
-- **Chat:** say what should change, for the whole picture, a box you draw (*Select area*, below the message) or an object
-  you click in the picture; send as many as you like, and go on with "a bit more" after an answer.
-  Add up to four pictures as an example of what you mean, a typeface or a mood say: with the picture button, by pasting,
-  or by dropping them on the page. Like the photo they stay in the project folder, without their location and camera data, and Claude Code reads them.
-  Claude works on a copy for each one, and you see it at work: what it says, the
-  steps it takes, the lines it changes, and pictures on the way. Compare before and after, walk
-  round in the draft, and apply only the ones you want: 1 and 4 of five, say.
-  An applied one can be taken out again later without touching the others.
-  Requests you no longer need can be deleted; the scene stays as it is.
-- **AI review**, a button under the chat: Claude looks at the whole video, lists what it saw and suggests what
-  would make it better; it also does so after you save a change to the camera or the scene. Click a time to play
-  that part, try a suggestion with one click, then save it or undo it, or write back about the review.
+### Start from a photo
 
-The chat reaches the Claude Code session that opened the studio, so keep that one
-open; permissions are still asked there. Its steps are shown by hooks that run only
-in that session, and only while a request is open. The page talks only to a server
-on your own machine. The page is in English; under *?* you can switch it to Korean. Claude answers in
-the language you write in. *Make video*, at the top, tells
-how long the full render takes, going by the last frames made on your machine, and hands it
-to Claude once you confirm; the page then counts the frames.
+<p align="center">
+  <img src="docs/images/studio-start.webp" width="760" alt="a photo is dropped on the page, one of three motions is chosen, and the scene grows beside the photo">
+</p>
+
+Drop a photo and press *Start*. Claude reads it and offers two or three motions, drawn on your
+photo. Pick one, write your own, or let Claude decide, then watch the scene grow beside the photo.
+
+### Go round the scene
+
+<p align="center">
+  <img src="docs/images/studio-free-view.webp" width="760" alt="a drag goes round a Christmas tree in a hotel lobby, a click on the Z axis shows it from above, and the view turns into characters">
+</p>
+
+It is a real 3D scene, not a filter over a photo. In *Free view*, drag to go round it, or
+click X, Y or Z for a straight look from the side, the front or back, or above. See it as solid shapes or as characters, at any moment.
+
+### Point at it and ask
+
+<p align="center">
+  <img src="docs/images/studio-ask.webp" width="760" alt="a box is drawn over the tree top in free view, a silver star is requested in the chat, and before and after appear">
+</p>
+
+Draw a box around a place, also in free view, and say what should change. Claude gets the objects
+inside the box and the code that made them, not only your words. You see its steps while it works.
+
+### Try it yourself, without a prompt
+
+<p align="center">
+  <img src="docs/images/studio-adjust.webp" width="760" alt="a slider is dragged and the color of the picture follows">
+</p>
+
+Move a value and the picture follows. Claude picks the three to six values that matter most for your scene.
+
+<p align="center">
+  <img src="docs/images/studio-camera.webp" width="760" alt="a point of the camera path is dragged in free view, then the new path is played">
+</p>
+
+Drag the points of the camera path in free view, with the camera's own picture beside it, and play
+the new path at once. Previews need no AI: your machine draws them.
+
+### Get a second opinion
+
+<p align="center">
+  <img src="docs/images/studio-review.webp" width="760" alt="an AI review lists remarks with times and a suggestion, which is previewed with one click">
+</p>
+
+*AI review* goes through the video, says what it saw and when, and suggests improvements. Preview a suggestion with
+one click, then save it or cancel it.
+
+### Take only what you like
+
+<p align="center">
+  <img src="docs/images/studio-pick.webp" width="760" alt="two of three requests are ticked and applied together, then saved as a named version">
+</p>
+
+Ask for three things and apply two. You can take each one out again later. Save the
+result as a version with a name, and open, compare or download it whenever you want.
+
+<sub>Recorded in the studio with scenes made beforehand. The recordings are sped up and waits are cut: Claude and Blender take
+minutes or longer for a first version, and often a minute or more for a request.</sub>
+
+How to use each part, several projects at once, and what runs where: [docs/studio.md](docs/studio.md).
 
 ## License
 
