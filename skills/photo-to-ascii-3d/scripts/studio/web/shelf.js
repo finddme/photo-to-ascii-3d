@@ -1,14 +1,14 @@
 "use strict";
 /* the projects of a folder: one line about each, their pictures, and the menu at the name of the open one */
 const SAY = ko ? {
-  answers: n => `확인할 답변 ${n}개`, making: p => p === null ? "영상 만드는 중" : `영상 만드는 중 ${p}%`, ready: d => `영상 완성, ${d}`, edited: d => `${d} 수정`,
+  answers: n => `결정할 수정 ${n}개`, making: p => p === null ? "영상 만드는 중" : `영상 만드는 중 ${p}%`, ready: d => `영상 완성, ${d}`, edited: d => `${d} 수정`, done: d => `${d} 완료`, home: "프로젝트 목록",
   untitled: "새 프로젝트", asks: { hero: "주인공을 골라 주세요", motion: "움직임을 골라 주세요", frames: "첫 화면을 확인해 주세요" }, sent: "Claude Code를 기다리는 중", started: "첫 버전 만드는 중", create: "사진으로 새로 만들기", choose: "사진 고르기", reading: "사진을 읽는 중…",
   "photo-bad": "사진으로 읽을 수 없는 파일이에요. JPEG, PNG, WebP를 쓸 수 있어요.", "photo-large": "사진이 너무 커요. 40MB까지 쓸 수 있어요.", "photo-small": "사진이 너무 작아요. 짧은 쪽이 200픽셀은 되어야 해요.", unsent: "사진을 넣지 못했어요. 스튜디오가 열려 있는지 확인해 주세요.",
   empty: "아직 테스트 화면이 없음", broken: "열 수 없음", today: "오늘", open: "지금 열려 있음", all: "모든 프로젝트", menu: "프로젝트 바꾸기", opening: "프로젝트를 여는 중…",
   elsewhere: t => `다른 창에서 “${t}”을(를) 열었어요`, elsewhereWhy: "프로젝트는 한 번에 하나만 열 수 있어요. 이 창에서 저장하지 않은 값은 남아 있어요.", here: "여기서 열기",
   failed: "이 프로젝트를 열 수 없어요", fix: t => `${t}\nClaude Code에 고쳐 달라고 하세요. 고치면 여기에 바로 열려요.`, "no-passes": "아직 테스트 화면이 없어요. 생기면 여기에 바로 열려요.", "no-project": "이 폴더에 그 이름의 프로젝트가 없어요.",
 } : {
-  answers: n => n === 1 ? "1 answer to review" : `${n} answers to review`, making: p => p === null ? "Making video" : `Making video ${p}%`, ready: d => `Video ready, ${d}`, edited: d => `Edited ${d}`,
+  answers: n => n === 1 ? "1 change to decide on" : `${n} changes to decide on`, making: p => p === null ? "Making video" : `Making video ${p}%`, ready: d => `Video ready, ${d}`, edited: d => `Edited ${d}`, done: d => `Finished ${d}`, home: "Projects",
   untitled: "New project", asks: { hero: "Choose the subject", motion: "Choose the motion", frames: "Review the first frames" }, sent: "Waiting for Claude Code", started: "Making the first version", create: "New from a photo", choose: "Choose photo", reading: "Reading the photo…",
   "photo-bad": "This file cannot be read as a photo. JPEG, PNG and WebP work.", "photo-large": "This photo is too large. Up to 40 MB works.", "photo-small": "This photo is too small. The shorter side needs 200 pixels.", unsent: "The photo could not be added. Check that the studio is still open.",
   empty: "No test frames yet", broken: "Cannot be opened", today: "today", open: "Open now", all: "All projects", menu: "Switch project", opening: "Opening the project…",
@@ -86,6 +86,7 @@ const shelf = {
 };
 
 if (project || $("proj") && location.pathname.startsWith("/new/")) {
+  $("home").hidden = false; $("home").title = SAY.home; $("home").setAttribute("aria-label", SAY.home);
   $("proj").hidden = false; $("projname").textContent = project; $("proj").title = SAY.menu;
   $("proj").addEventListener("click", () => shelf.menu());
   addEventListener("pointerdown", e => { if (!e.target.closest("#proj, #projmenu")) shelf.menu(false); }, true);

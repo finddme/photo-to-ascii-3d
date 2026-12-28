@@ -55,11 +55,12 @@ const memo = {
   /* ---- the side panel ---- */
 
   sides(dirty = $("diff").hidden ? 0 : 1) {
-    const ready = memo.live().filter(n => n.status === "replied").length, all = memo.live().length;
+    const ready = memo.live().filter(n => n.status === "replied").length, doing = memo.live().some(n => n.status !== "replied");
     if (!$("sides").firstChild) for (const v of ["wishes", "values", "camera", "versions"]) { const b = make("button"); b.type = "button"; b.dataset.side = v; b.setAttribute("role", "radio"); b.addEventListener("click", () => memo.side(v)); $("sides").append(b); }
     for (const b of $("sides").children) {
-      const v = b.dataset.side, n = v === "wishes" ? all : 0, path = v === "camera" && state && bent(), on = v === memo.at;
-      b.replaceChildren(T.sides[v], ...(n ? [make("b", ready || found.news ? "ready" : "", String(n))] : v === "values" && dirty > (state && bent() ? 1 : 0) || path || v === "wishes" && found.news ? [make("b", "dot" + (v === "wishes" ? " ready" : ""))] : []));
+      const v = b.dataset.side, n = v === "wishes" ? ready : 0, path = v === "camera" && state && bent(), on = v === memo.at;
+      b.replaceChildren(T.sides[v], ...(n ? [make("b", "ready", String(n))] : v === "values" && dirty > (state && bent() ? 1 : 0) || path || v === "wishes" && (found.news || doing) ? [make("b", "dot" + (v === "wishes" && found.news ? " ready" : ""))] : []));
+      b.title = v !== "wishes" ? "" : ready ? T.tabWants(ready) : doing ? T.tabWork : "";
       b.setAttribute("aria-checked", on); b.tabIndex = on ? 0 : -1;
     }
     $("values").hidden = memo.at !== "values"; $("camera").hidden = memo.at !== "camera"; $("foot").hidden = memo.at !== "values" && memo.at !== "camera"; $("pending").hidden = !memo.draft && !$("memotext").value.trim() || memo.at === "wishes"; $("wishes").hidden = memo.at !== "wishes"; $("versions").hidden = memo.at !== "versions";
@@ -91,12 +92,17 @@ const memo = {
     $("wishhint").textContent = deaf ? T.deaf : memo.items.length || found.data?.last ? "" : T.hintNone; $("wishhint").hidden = !$("wishhint").textContent; $("wishhint").classList.toggle("bad", deaf);
     const some = memo.items.filter(n => memo.checked.has(n.id)), on = some.filter(n => n.apply), can = memo.items.filter(n => n.apply && n.status === "replied"), all = memo.items.length && some.length === memo.items.length;
     if (!memo.items.length) memo.picking = false; $("chathead").hidden = !memo.items.length; $("chatcount").textContent = T.chatHead(memo.items.length); $("picking").textContent = memo.picking ? T.pickEnd : T.picking;
+    const wants = live.filter(n => n.status === "replied"); $("wants").hidden = !wants.length || memo.picking; $("wantstext").textContent = T.wants(wants.length); $("wantssee").textContent = T.wantsSee;
     $("wishbar").hidden = !memo.picking || memo.asking; $("wishask").hidden = !memo.asking; $("memo").hidden = memo.picking;
     $("wishall").textContent = all ? T.pickNone : T.pickAll; $("wishapply").disabled = !on.length || !!memo.busy; $("wishapply").hidden = !can.length;
     $("wishdrop").disabled = !!memo.busy || !some.length; $("wishdrop").textContent = T.remove(some.length); $("wishapply").textContent = memo.busy === "applied" ? T.applying : T.keepAll(on.length);
     const r = found.follow(), f = memo.follow(); $("follow").hidden = !r && !f; if (r || f) $("followtext").textContent = r ? T.followReview : T.follow(f.id);
     const g = memo.aim(); $("aim").hidden = g === null; if (g !== null) $("aimtext").textContent = S().head.groups[g].label; $("memotext").placeholder = given.list.length ? T.givenAsk : memo.draft || g !== null ? T.memoAsk : T.talkAsk;
     talk.draw(); memo.sides(); if (state) memo.title(); memo.compare(); video.show(); memo.warm();
+  },
+  want() {                                                      // to the change that waits for a yes or no; pressed again: to the next one
+    const all = memo.live().filter(n => n.status === "replied").map(n => n.id), id = all[(all.indexOf(memo.wanted) + 1) % all.length]; if (!all.length) return;
+    memo.wanted = talk.see = id; talk.draw(); const li = $("wishlist").querySelector(`li[data-id="${id}"]`); li?.classList.remove("here"); void li?.offsetWidth; li?.classList.add("here"); li?.querySelector(".acts button")?.focus({ preventScroll: true });
   },
   follow() {                                                    // which answered request the next message goes on with
     if (memo.draft || memo.aim() !== null || found.follow()) return null; const can = n => n && ["replied", "declined"].includes(n.status), when = n => n.talk.findLast(t => t.who === "me").at, open = memo.get(memo.open), last = memo.items.reduce((a, b) => !a || when(b) > when(a) ? b : a, null);

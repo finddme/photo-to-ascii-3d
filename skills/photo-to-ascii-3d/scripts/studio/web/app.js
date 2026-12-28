@@ -22,7 +22,7 @@ const KO = {
   sides: { values: "조절", camera: "카메라", wishes: "대화", versions: "버전" }, mend: "영역 선택", mendHere: "수정 요청", memoHead: "선택 항목", memoLead: "영역 안의 주요 물체예요. 화면이나 장면 목록에서 눌러 추가할 수 있어요.", memoEmpty: "빈 영역이에요. 여기에 만들 것을 적어 주세요.", memoAsk: "어떻게 바꿀까요? 예: 선물을 더 크게",
   send: "보내기", sending: "보내는 중…", drop: "취소", withdraw: "요청 취소", deaf: "연결된 에이전트가 없어요. Claude Code에 “스튜디오 이어서 봐 줘”라고 말하면 이어져요.",
   hintNone: "원하는 변경을 적어 보내세요. 예: “별을 더 크게”, “8초에서 조금 물러나 줘”. 한 부분만 바꾸려면 [영역 선택]을 쓰거나 화면에서 물체를 누르세요.", hintSent: "보냈어요. 이어서 다른 곳도 고를 수 있어요.",
-  status: { sent: "대기 중", read: "확인함", working: "작업 중", replied: "확인 필요", answered: "답변 도착", applied: "적용됨", declined: "미적용", withdrawn: "취소됨", closed: "완료", undone: "적용 취소됨" }, again: "먼저 적용한 수정과 같은 곳을 건드려서, 에이전트가 그 위에 다시 맞추고 있어요.",
+  status: { sent: "대기 중", read: "확인함", working: "작업 중", replied: "결정 필요", answered: "답변 도착", applied: "적용됨", declined: "미적용", withdrawn: "취소됨", closed: "완료", undone: "적용 취소됨" }, again: "먼저 적용한 수정과 같은 곳을 건드려서, 에이전트가 그 위에 다시 맞추고 있어요.",
   split: "화면과 패널의 너비 조절 (끌기, ← →, 두 번 누르면 처음 너비)", boxTip: "바꿀 부분을 상자로 선택 (B)", boxHint: "바꿀 부분을 끌어서 선택하세요. Esc로 취소", allTool: "전체 보기", allTip: "장면 전체 보기", wallsTool: "벽 투시", marksTool: "빈 영역",
   wallsOn: n => `앞을 가리던 벽·천장 ${n}개를 숨겼어요. 영상에는 그대로 나와요.`, wallsNone: "지금 각도에서는 앞을 가리는 벽이 없어요.", wallsOff: "벽을 모두 표시해요.", marksOn: "만들지 않은 영역을 회색으로 표시해요. 영상에는 나오지 않아요.", marksOff: "회색 표시를 껐어요.",
   why: "바꾸기 전: ", range: (a, b) => `${a}부터 ${b}까지 쓸 수 있어서 가장 가까운 값으로 맞췄어요.`, badNumber: "숫자로 적어 주세요.", oldPic: "이전 장면", filmOld: "썸네일 갱신 중",
@@ -49,7 +49,7 @@ const KO = {
   redrawing: "다시 그리는 중", photoTip: "원본 사진과 나란히 보기 (2)", photoTag: "원본 사진", way: "카메라 경로", wayLead: "포인트를 끌어 경로를 바꾸세요. 높이는 포인트를 선택하면 나오는 파란 화살표로 조절해요.", wayHint: "경로의 포인트를 선택하세요. 왼쪽 아래에 그 순간의 카메라 뷰가 보여요.", wayPoint: (n, t) => `포인트 ${n}, ${t}`,
   wayZoom: "줌", wayAdd: "포인트 추가", wayDrop: "삭제", wayCalm: "초기화", ways: "경로 기록", wayFirst: "처음 경로", wayNow: "편집 중", waySaved: t => `${t} 저장`, wayOther: "현재 저장된 경로", wayInUse: "사용 중", wayUse: "이 경로 사용", wayGuest: n => `‘${n}’ 미리보기예요. 아직 바뀌지 않았어요.`, wayAim: "시선", wayPeek: "카메라 뷰", wayBig: "카메라 뷰를 ASCII로 크게 보기", wayMoved: n => n ? `포인트 ${n}개 변경` : "처음 경로로", wayNone: "카메라 경로를 다 읽지 못해서 여기서는 편집할 수 없어요.",
   wayPlay: "미리보기", wayBack: "편집으로 돌아가기",
-  foundAsk: "AI 리뷰", chatHead: n => `요청 ${n}개`, picking: "선택", pickEnd: "완료", fold: "접기", request: n => `요청 ${n}`, keysHead: "단축키", dismiss: "설명 닫기", foundWaits: "리뷰를 요청했어요.", foundQueue: "하던 일이 끝나면 리뷰를 시작해요.", foundDirty: "저장하지 않은 변경은 리뷰에 포함되지 않아요.",
+  foundAsk: "AI 리뷰", chatHead: n => `요청 ${n}개`, wants: n => `적용할지 정할 수정이 ${n}개 있어요`, wantsSee: "보기", tabWants: n => `적용할지 정할 수정 ${n}개`, tabWork: "작업 중인 요청이 있어요", picking: "선택", pickEnd: "완료", fold: "접기", request: n => `요청 ${n}`, keysHead: "단축키", dismiss: "설명 닫기", foundWaits: "리뷰를 요청했어요.", foundQueue: "하던 일이 끝나면 리뷰를 시작해요.", foundDirty: "저장하지 않은 변경은 리뷰에 포함되지 않아요.",
   foundLead: "저장한 영상 전체를 AI가 보고 개선안을 제안해요. 시간을 누르면 그 구간을 재생해요.", foundOld: "장면이 바뀌기 전의 리뷰예요.", foundBusy: "저장한 장면을 리뷰하고 있어요.", foundHead: "제안", foundNew: "AI 리뷰가 도착했어요.",
   tipTry: "미리 적용", tipPlay: "재생", tipBack: "취소", tipOn: "미리 적용한 상태예요. 마음에 들면 저장하세요.", tipSaved: "저장됨", tipLocked: "지금 장면에서는 바꿀 수 없는 값이에요.", span: (a, b) => a === b ? `${a}초` : `${a}~${b}초`,
   axis: { X: "오른쪽에서 보기", "-X": "왼쪽에서 보기", Y: "뒤에서 보기", "-Y": "앞에서 보기", Z: "위에서 보기", "-Z": "아래에서 보기" }, gridShort: (c, r) => `가로 ${c}자, 세로 ${r}자.`, trail: "미리보기에는 잔상 효과가 빠져 있어요.",
@@ -85,7 +85,7 @@ const EN = {
   sides: { values: "Adjust", camera: "Camera", wishes: "Chat", versions: "Versions" }, mend: "Select area", mendHere: "Request change", memoHead: "Selection", memoLead: "The main objects inside the area. Click more in the picture or the scene list to add them.", memoEmpty: "This area is empty. Describe what to build here.", memoAsk: "How should it change? For example: make the presents bigger",
   send: "Send", sending: "Sending…", drop: "Cancel", withdraw: "Cancel request", deaf: "Your agent is not connected. Tell Claude Code “keep watching the studio” and it will pick this up.",
   hintNone: "Write what should change, such as “a bigger star” or “step back a little at 8 s”. For one part only, use [Select area] or click an object in the picture.", hintSent: "Sent. You can select the next part now.",
-  status: { sent: "Queued", read: "Read", working: "Working", replied: "Needs review", answered: "Answered", applied: "Applied", declined: "Skipped", withdrawn: "Canceled", closed: "Read", undone: "Undone" }, again: "This touches the same place as a change you applied first. Your agent is fitting it on top.",
+  status: { sent: "Queued", read: "Read", working: "Working", replied: "Needs a decision", answered: "Answered", applied: "Applied", declined: "Skipped", withdrawn: "Canceled", closed: "Read", undone: "Undone" }, again: "This touches the same place as a change you applied first. Your agent is fitting it on top.",
   split: "Resize the panel (drag, ← →, double-click to reset)", boxTip: "Select what should change with a box (B)", boxHint: "Drag over what should change. Esc to cancel", allTool: "Fit scene", allTip: "Show the whole scene", wallsTool: "X-ray walls", marksTool: "Empty areas",
   wallsOn: n => `Hid ${n} ${n === 1 ? "wall or ceiling" : "walls and ceilings"} in the way. The video still shows them.`, wallsNone: "No wall is in the way from here.", wallsOff: "Showing every wall.", marksOn: "Places where nothing was built are gray. The video does not show this.", marksOff: "Empty areas are hidden.",
   why: "Before your change: ", range: (a, b) => `Use a value from ${a} to ${b}. The nearest one was set.`, badNumber: "Type a number.", oldPic: "Earlier scene", filmOld: "Updating thumbnails",
@@ -112,7 +112,7 @@ const EN = {
   redrawing: "redrawing", photoTip: "Compare with the original photo (2)", photoTag: "Original photo", way: "Camera path", wayLead: "Drag a point to change the path. Select one and use its blue arrow for the height.", wayHint: "Select a point on the path. The camera view of that moment is at the bottom left.", wayPoint: (n, t) => `Point ${n}, ${t}`,
   wayZoom: "Zoom", wayAdd: "Add point", wayDrop: "Delete", wayCalm: "Reset", ways: "Path history", wayFirst: "Original path", wayNow: "Editing", waySaved: t => `Saved ${t}`, wayOther: "Path saved now", wayInUse: "in use", wayUse: "Use this path", wayGuest: n => `Showing “${n}”. Nothing is changed yet.`, wayAim: "Looks here", wayPeek: "Camera view", wayBig: "Enlarge the video picture in ASCII", wayMoved: n => n ? `${n} ${n === 1 ? "point" : "points"} changed` : "back to the original path", wayNone: "The camera path could not be read in time, so it cannot be changed here.",
   wayPlay: "Preview", wayBack: "Back to editing",
-  foundAsk: "AI review", chatHead: n => `${n} ${n === 1 ? "request" : "requests"}`, picking: "Select", pickEnd: "Done", fold: "Collapse", request: n => `Request ${n}`, keysHead: "Shortcuts", dismiss: "Close this note", foundWaits: "Review requested.", foundQueue: "The review starts when the current work is done.", foundDirty: "Unsaved changes will not be in the review.",
+  foundAsk: "AI review", chatHead: n => `${n} ${n === 1 ? "request" : "requests"}`, wants: n => n === 1 ? "1 change waits for your decision" : `${n} changes wait for your decision`, wantsSee: "Show", tabWants: n => n === 1 ? "1 change to apply or skip" : `${n} changes to apply or skip`, tabWork: "Your agent is on a request", picking: "Select", pickEnd: "Done", fold: "Collapse", request: n => `Request ${n}`, keysHead: "Shortcuts", dismiss: "Close this note", foundWaits: "Review requested.", foundQueue: "The review starts when the current work is done.", foundDirty: "Unsaved changes will not be in the review.",
   foundLead: "AI reviews the whole saved video and suggests improvements. Click a time to play that part.", foundOld: "This review is about the scene before it changed.", foundBusy: "The AI is reviewing the scene you saved.", foundHead: "Suggestions", foundNew: "The AI review is ready.",
   tipTry: "Preview", tipPlay: "Play", tipBack: "Cancel", tipOn: "Previewing. Save it if you like it.", tipSaved: "Saved", tipLocked: "This value cannot be changed in the scene as it is.", span: (a, b) => a === b ? `${a} s` : `${a}–${b} s`,
   axis: { X: "From the right", "-X": "From the left", Y: "From behind", "-Y": "From the front", Z: "From above", "-Z": "From below" }, gridShort: (c, r) => `${c} by ${r} characters.`, trail: "The preview leaves out the motion trail.",
@@ -527,7 +527,7 @@ async function poll() {
     note("version", !s.version || s.updated ? T.restart : s.version !== version ? T.reloadPage : "");
     if (!saving && saves === look.saves) {
       if (!state || s.revision !== state.revision || kept(s) !== kept(state)) load(s);      // also when another window, or this one just before it was reloaded, saved
-      job(s.job); if (s.job.state !== "running") $("restyle").hidden = !s.restyle; state.restyle = s.restyle; found.told(s.review); const was = talk.behind; talk.behind = trace.behind(s.behind); if (was !== talk.behind) talk.draw(); memo.told(s.notes, s.listening); vers.told(s.versions); video.told(s.film); record.box(s.first);
+      job(s.job); if (s.job.state !== "running") $("restyle").hidden = !s.restyle; state.restyle = s.restyle; found.told(s.review); const was = talk.behind; talk.behind = trace.behind(s.behind); if (was !== talk.behind) talk.draw(); memo.told(s.notes, s.listening); vers.told(s.versions); video.told(s.film); ending.told(s.done); record.box(s.first);
     }
   } catch (e) {
     if (e.code === "not-open") opened = false;                   // the studio was restarted
@@ -606,7 +606,7 @@ addEventListener("keydown", e => {
   if (key === ",") hop(-1); else if (key === ".") hop(1); else if (key === "f") zoomTo(0);
   else if ("1234".includes(key)) $("views").children[key - 1]?.click();
 });
-addEventListener("beforeunload", e => { if (dirty() && !saving || memo.busy === "send" || $("memotext").value.trim()) e.preventDefault(); });
+addEventListener("beforeunload", e => { if (!ending.leaving && (dirty() && !saving || memo.busy === "send" || $("memotext").value.trim())) e.preventDefault(); });
 
 helpBox(T.keysHead);
 tip("lead", T.lead);

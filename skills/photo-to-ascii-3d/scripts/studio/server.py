@@ -23,13 +23,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from studio import ask, film, first, given, making, manifest, mirror, notes, reel, review, session, shelf, versions
+from studio import ask, done, film, first, given, making, manifest, mirror, notes, reel, review, session, shelf, versions
 from studio.blender import BlenderError
 
 WEB = Path(__file__).resolve().parent / "web"
 PAGE, HOME, FIRST = ("index.html", "text/html"), ("home.html", "text/html"), ("first.html", "text/html")
 STATIC = {"/base.js": ("base.js", "text/javascript"), "/shelf.js": ("shelf.js", "text/javascript"), "/home.js": ("home.js", "text/javascript"), "/record.js": ("record.js", "text/javascript"), "/trace.js": ("trace.js", "text/javascript"), "/clip.js": ("clip.js", "text/javascript"), "/first.js": ("first.js", "text/javascript"), "/app.js": ("app.js", "text/javascript"), "/space.js": ("space.js", "text/javascript"),
-          "/look.js": ("look.js", "text/javascript"), "/memo.js": ("memo.js", "text/javascript"), "/given.js": ("given.js", "text/javascript"), "/way.js": ("way.js", "text/javascript"), "/chat.js": ("chat.js", "text/javascript"), "/review.js": ("review.js", "text/javascript"), "/film.js": ("film.js", "text/javascript"), "/split.js": ("split.js", "text/javascript"), "/versions.js": ("versions.js", "text/javascript"), "/reel.js": ("reel.js", "text/javascript"), "/style.css": ("style.css", "text/css")}
+          "/look.js": ("look.js", "text/javascript"), "/memo.js": ("memo.js", "text/javascript"), "/given.js": ("given.js", "text/javascript"), "/way.js": ("way.js", "text/javascript"), "/chat.js": ("chat.js", "text/javascript"), "/review.js": ("review.js", "text/javascript"), "/film.js": ("film.js", "text/javascript"), "/done.js": ("done.js", "text/javascript"), "/split.js": ("split.js", "text/javascript"), "/versions.js": ("versions.js", "text/javascript"), "/reel.js": ("reel.js", "text/javascript"), "/style.css": ("style.css", "text/css")}
 LOCAL = {"127.0.0.1", "localhost"}
 STATIC |= {f"/{n}": (n, "font/woff2") for n in (f"Pretendard-{w}.subset.woff2" for w in ("Regular", "Medium", "SemiBold"))}
 MAX_BODY, MAX_NOTE = 64 * 1024, 1024 * 1024               # a note lists the objects it is about
@@ -152,7 +152,7 @@ class Studio:
         film_ = now["film"]
         self._share_film(film_)
         behind = {"kind": "render", "done": film_["ready"], "of": film_["frames"]} if film_["state"] == "busy" else making.behind(self.project.out)
-        return {**now, "behind": behind, "first": ask.record(self.path.parent), "notes": notes.listing(self.project.out), "listening": self.listening(), "review": review.current(self.project.out), "versions": versions.listing(self.project), "revision": f"{self.boot}/{self.revision}", "error": self.error, "job": self.job.state, **self.site.facts()}
+        return {**now, "behind": behind, "done": done.at(self.project.out, self.project.m["scene"], self.project.m["code"]), "first": ask.record(self.path.parent), "notes": notes.listing(self.project.out), "listening": self.listening(), "review": review.current(self.project.out), "versions": versions.listing(self.project), "revision": f"{self.boot}/{self.revision}", "error": self.error, "job": self.job.state, **self.site.facts()}
 
     def listening(self):
         got = [notes.listening(d) for d in (self.project.out, self.home) if d]
@@ -435,6 +435,24 @@ class Studio:
         """The user pressed "Make the video": the agent does it, unless the studio is making one from the passes there are."""
         if not self.job.running():
             film.ask(self.project.out, self.project.state()["film"])
+        return self.state()
+
+    def finish(self, d):
+        """The user is done with the project (`film`: and wants its video made), or takes that back. What is still open is closed: nothing of it goes into the scene."""
+        out = self.project.out
+        if d.get("do") == "reopen":
+            done.reopen(out)
+        elif d.get("do") == "done":
+            if d.get("film") is True:
+                self.film()
+            for s in notes.listing(out):
+                word = "withdrawn" if s["status"] in ("sent", "read", "working") else ("declined" if s["changed"] else "closed") if s["status"] == "replied" else None
+                if word:
+                    self.verdict([s["id"]], word)
+            review.cancel(out)
+            done.finish(out)
+        else:
+            raise notes.NoteError("bad-request", "do")
         return self.state()
 
     def cancel(self, what):
@@ -837,6 +855,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._answer(s.film)
         if path == "/api/cancel":
             return self._answer(lambda: s.cancel(d.get("what")))
+        if path == "/api/done":
+            return self._answer(lambda: s.finish(d))
         if path == "/api/verdict":
             return self._answer(lambda: s.verdict(d.get("ids"), d.get("verdict")))
         if path == "/api/versions":

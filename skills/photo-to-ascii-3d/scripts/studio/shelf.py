@@ -8,7 +8,7 @@ import threading
 import time
 from pathlib import Path
 
-from studio import ask, film, first, manifest, notes, session
+from studio import ask, done, film, first, manifest, notes, session
 
 PLACES = ("frames", "test/frames", "previz/frames")     # where run.py puts finished ASCII pictures
 CHANGES = ("save", "applied", "undone", "version")
@@ -91,10 +91,10 @@ def _length(out):
         return 0
 
 
-def _status(m, making):
+def _status(m, making, finished):
     """One thing to say about a project. What waits for the user comes first."""
     out, log = m["out"], session.events(m["out"])
-    answers = sum(s["status"] == "replied" for s in notes.listing(out))
+    answers = sum(s["status"] == "replied" and s["changed"] for s in notes.listing(out))
     if answers:
         return {"kind": "answers", "count": answers}
     if making:
@@ -105,6 +105,8 @@ def _status(m, making):
         now = film.current(out, mp4, frames)
         if now["state"] in ("waiting", "busy"):
             return {"kind": "making", "percent": round(100 * now["ready"] / frames) if now["ready"] and frames else None}
+    if finished:
+        return {"kind": "done", "at": finished}
     edited = max(_time(m["scene"]), _time(m["code"]), *(session.moment(e) for e in log if e.get("event") in CHANGES), 0)
     if not any((out / d).is_dir() for d in ("passes", "test/passes", "previz/passes")):
         return {"kind": "empty"}
@@ -126,8 +128,9 @@ def entry(folder, name, making=False):
         return {"name": name, "title": name, "status": {"kind": "broken", "why": str(e)}, "at": _time(p), "cover": None, "size": None}
     out, cover = m["out"], _cover(m)
     size = cover and _size(cover)
+    finished = done.at(out, m["scene"], m["code"])
     at = max(map(_time, (p, m["scene"], m["code"], out / f"{m['scene'].stem}.mp4", out / "studio" / "session.json", out / "studio" / "review.json", out / "test" / "ready")))
-    return {"name": name, "title": m["title"], "status": _status(m, making), "at": at,
+    return {"name": name, "title": m["title"], "status": _status(m, making, finished), "done": finished, "at": at,
             "cover": f"{cover.relative_to(p.parent.resolve())}@{_time(cover)}" if size else None, "size": size}
 
 

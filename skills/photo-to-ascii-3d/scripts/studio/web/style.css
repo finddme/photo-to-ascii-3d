@@ -895,3 +895,30 @@ body.home { display: block; height: auto; min-height: 100%; padding: 0 20px 40px
 #large img { display: block; max-width: 92vw; max-height: 92vh; object-fit: contain; }
 #large::backdrop { background: rgb(0 0 0 / .72); }
 body.over #memoline { box-shadow: var(--well), 0 0 0 2px #fff; }
+
+/* ---- done for now ---- */
+#projbox:has(#proj:not([hidden])) { display: flex; align-items: center; gap: 2px; }
+#home { width: 38px; height: 38px; color: var(--text); }
+#home[hidden] { display: none; }
+#home:hover { background: var(--edge); }
+#done { height: 38px; padding: 0 16px; border-radius: var(--r); background: var(--rise); box-shadow: var(--up); font-size: 14px; font-weight: 600; white-space: nowrap; }
+#done:hover { background: var(--rise2); }
+#done:active { transform: translateY(1px); box-shadow: var(--well); }
+#done.ended { background: none; box-shadow: none; color: var(--soft); }
+#done.ended:hover { background: var(--edge); }
+#ender { position: absolute; right: 0; top: 46px; z-index: 5; display: grid; gap: 11px; width: 340px; max-width: calc(100vw - 24px); padding: 14px 16px 16px; border-radius: var(--R); background: rgb(28 30 34 / .74); backdrop-filter: blur(26px) saturate(1.5); box-shadow: var(--float); font-size: 13px; }
+#ender[hidden], #done[hidden], #wants[hidden] { display: none; }
+#endertext { display: grid; gap: 7px; color: var(--soft); word-break: keep-all; }
+#endertext p:first-child { color: var(--text); }
+#ender .acts { margin-top: 3px; }
+body.away :is(#done, #ender) { visibility: hidden; }
+@media (prefers-reduced-transparency: reduce) { #ender { background: #1b1d20; } }
+#wants { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0 14px 10px; padding: 10px 13px 10px 14px; border-radius: 12px; background: var(--card); box-shadow: inset 0 1px 0 rgb(255 255 255 / .09); font-size: 13.5px; font-weight: 600; text-align: left; }
+#wants:hover { background: var(--rise2); }
+#wantssee { flex: none; color: var(--soft); font-weight: 500; }
+.wish.here .card { animation: here 1.6s ease-out; }
+@keyframes here { from { box-shadow: 0 0 0 2px #fff; } to { box-shadow: 0 0 0 2px rgb(255 255 255 / 0); } }
+.wall { display: flex; flex-wrap: wrap; gap: 32px 28px; }
+#over[hidden], .group[hidden] { display: none; }
+.group { margin: 0 0 16px; font-size: 15px; font-weight: 600; color: var(--soft); }
+#donehead { margin-top: 48px; }

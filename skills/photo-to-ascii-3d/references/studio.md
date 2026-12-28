@@ -36,6 +36,9 @@ side by side or asks for the list, and the form with one project otherwise.
   `{"project", "id"}`. Request 1 of one project is not request 1 of another: use the
   paths of the event, and copy the commands in `then` as they are.
 - Where this text says `studio.json`, `scene.py` or `out`, it means those of that project.
+- The user ends the work on a project with *Finish* at the top. It then stands under "Finished" on the
+  home page. That is only a mark: no file moves, and a saved value, a new request or a change
+  of `scene.py` puts the project back in progress. So do not touch `scene.py` of a finished project unasked.
 - The folder may be empty: the user then starts with a photo on the page, and the first
   event is `photo` (section 3). Works too before anything was made with this skill.
 - A new subfolder with a `studio.json` shows up on the home page by itself. Write that file last,
@@ -305,6 +308,8 @@ The words of the page itself are English, or Korean when the user chose that und
 | `review` | the user pressed "AI review" under the chat. As after a `save`: look at the whole video as the scene is saved now, with new test frames when `scene.py` is newer than they are, and send `studio-review`, also when nothing is wrong. Requests that are open come first |
 | `render` | the user pressed "Make video" at the top of the page, saw how long it takes and confirmed: that is the yes of gate B for the scene as it is saved. Check that no other render writes into the folder, start `run.py render scene.py --out out` in the background, and run `studio-wait` again at once: the page counts the frames in `out/passes` itself. Open requests go on meanwhile and are not part of the video. When the render has ended, look at a few of the pictures in `out/frames`, spread over the video. The page says by itself that the video is ready; send a `studio-review` when you see something wrong in it. The previous mp4 is kept in `out/studio/history`. If the render fails, say so with `studio-review` (`text` alone): the page only notices after 30 minutes without a new frame |
 | `cancel` | the user took back a button press; `what` is `review` or `render`. Stop that work: for a render end the process you started, and nothing else. Send no review |
+| `done` | the user is done with this project for now; requests that were open are closed (their own events say how). Stop what you are doing for it and make no test frames. Only a video asked for with `render` goes on |
+| `reopen` | the user took that back. Nothing to do |
 | `applied` | the change is in `scene.py` now. Make test frames again, but only once: when no request is open any more (none with you, none waiting for the user), or the user says they are done. `run.py test scene.py --out out --frames 1,60,120`, with the frame numbers that `out/test/frames` has now. Look at `sheet.png` and `color.png`: requests that were fine alone can clash together. The page reads the new frames by itself |
 | `declined` | not wanted; the scene never had it. The user can still apply it later. If it was the last open one and others were applied, the test frames are due now |
 | `undone` | taken out of the scene again. Other applied changes stay. Test frames again, as above |

@@ -12,7 +12,7 @@
 <header id="bar">
   <div id="name" class="unseen"><h1 id="title"></h1><span id="file"></span></div>
   <div id="middle">
-    <div id="projbox"><button id="proj" type="button" aria-expanded="false" aria-controls="projmenu" hidden><span id="projname"></span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.500 8l4.500 4.500L14.500 8"/></svg></button><nav id="projmenu" hidden></nav></div>
+    <div id="projbox"><a id="home" class="icon" href="/" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.500 9 10 3.500 16.500 9M5.500 7.800V16h9V7.800"/></svg></a><button id="proj" type="button" aria-expanded="false" aria-controls="projmenu" hidden><span id="projname"></span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.500 8l4.500 4.500L14.500 8"/></svg></button><nav id="projmenu" hidden></nav></div>
     <div id="cams" class="choice" role="radiogroup"></div>
     <div id="modes" class="choice" role="radiogroup"></div>
     <span id="viewtag" hidden></span><div id="views" class="choice" role="radiogroup"></div>
@@ -20,6 +20,8 @@
   <div id="history">
     <button id="make" type="button" aria-expanded="false" aria-controls="maker"></button>
     <div id="maker" role="dialog" aria-labelledby="makerhead" hidden><h2 id="makerhead"></h2><div id="makertext"></div><div class="acts"><button id="makego" type="button" class="go"></button><button id="makeno" type="button"></button></div></div>
+    <button id="done" type="button" aria-expanded="false" aria-controls="ender" hidden></button>
+    <div id="ender" role="dialog" aria-labelledby="enderhead" hidden><h2 id="enderhead"></h2><div id="endertext"></div><div class="acts"><button id="endgo" type="button" class="go"></button><button id="endfilm" type="button"></button><button id="endno" type="button"></button></div></div>
     <button id="undo" type="button" class="icon"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4 4 7.5 7.5 11M4.5 7.5H12a4 4 0 0 1 0 8H8"/></svg></button>
     <button id="redo" type="button" class="icon"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.500 4 16 7.500 12.500 11M15.500 7.500H8a4 4 0 0 0 0 8h4"/></svg></button>
     <button id="help" type="button" class="icon" aria-expanded="false" aria-controls="keys">?</button>
@@ -109,6 +111,7 @@
     </div>
   </section>
   <section id="wishes" hidden>
+    <button id="wants" type="button" hidden><span id="wantstext"></span><span id="wantssee"></span></button>
     <div id="chathead" hidden><span id="chatcount"></span><button id="picking" type="button" class="link"></button></div>
     <div id="wishscroll">
       <details id="firstrec" class="fold" hidden></details>
@@ -165,6 +168,7 @@
 <script src="/chat.js"></script>
 <script src="/review.js"></script>
 <script src="/film.js"></script>
+<script src="/done.js"></script>
 <script src="/versions.js"></script>
 <script src="/split.js"></script>
 </body>
