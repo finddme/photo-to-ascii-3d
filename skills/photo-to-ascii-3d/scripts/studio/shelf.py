@@ -11,7 +11,7 @@ from pathlib import Path
 from studio import ask, film, first, manifest, notes, session
 
 PLACES = ("frames", "test/frames", "previz/frames")     # where run.py puts finished ASCII pictures
-CHANGES = ("save", "applied", "undone")
+CHANGES = ("save", "applied", "undone", "version")
 HEIGHT, KEPT = 640, 60                                  # of a cover; covers kept in memory
 _covers, _sizes, _lock = {}, {}, threading.Lock()
 

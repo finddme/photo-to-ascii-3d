@@ -12,7 +12,13 @@ const KO = {
   blender: "Blender가 멈췄어요: ", slow: "장면을 다시 만들어 보여 줘요. 몇 초 걸려요.", building: "Blender가 장면을 다시 만드는 중이에요…",
   zoomHint: "휠로 확대", tune: "조절", around: "자유 시점", solid: "입체", opening: "Blender로 장면을 여는 중이에요…", retry: "다시 시도", noGL: "이 브라우저에서는 3D를 그릴 수 없어요. 하드웨어 가속을 켜 주세요.",
  
-  sides: { values: "조절", camera: "카메라", wishes: "대화", found: "AI 리뷰" }, mend: "영역 선택", mendHere: "수정 요청", memoHead: "선택 항목", memoLead: "영역 안의 주요 물체예요. 화면이나 장면 목록에서 눌러 추가할 수 있어요.", memoEmpty: "빈 영역이에요. 여기에 만들 것을 적어 주세요.", memoAsk: "어떻게 바꿀까요? 예: 선물을 더 크게",
+  verLead: "마음에 드는 상태에 이름을 붙여 저장하세요. 나중에 열어서 이어 고치거나 지금 장면과 비교할 수 있어요.", verName: "이름 (예: 차분한 버전)", verSave: "현재 상태 저장", verFirst: "첫 버전", verNo: n => `버전 ${n}`, verHere: "현재",
+  verNotes: s => `요청 ${s} 반영`, verOpen: "열기", verOpening: "여는 중…", verOpenYes: "버리고 열기", verCompare: "비교", verCompareEnd: "비교 끄기", verRename: "이름 변경", verKeep: "버전으로 저장", verFilm: "영상 받기", verDrawing: "그리는 중… 처음 한 번은 조금 걸려요",
+  verDirty: "저장하지 않은 조절 값이 있어요. 지금 저장하면 함께 들어가요.", verSame: s => `지금 장면: ${s}`, verSince: s => `‘${s}’에서 이어 고친 상태예요. 아직 버전으로 저장하지 않았어요.`, verNever: "지금 장면은 아직 버전으로 저장하지 않았어요.", verLose: "저장하지 않은 조절 값이 있어요. 열면 그 값은 사라져요.",
+  verSaved: s => `저장했어요: ${s}`, verOpened: s => `열었어요: ${s}. 열기 전 장면은 버전이나 변경 기록에 남아 있어요.`, verGone: s => `삭제했어요: ${s}`, verGoneFilm: s => `영상과 함께 삭제했어요: ${s}`,
+  verAutos: "변경 기록", verAutoNote: "저장하거나 적용할 때마다 저절로 남아요. 최근 20개까지 남으니, 오래 둘 것은 버전으로 저장하세요.", verWhy: { applied: s => `요청 ${s} 적용`, undone: s => `요청 ${s} 취소`, save: () => "값 저장", other: () => "스튜디오 밖에서 고친 장면" },
+  "version-gone": "이미 삭제된 버전이에요.", "first-stays": "첫 버전은 삭제할 수 없어요.", "too-many-versions": "버전은 100개까지 저장할 수 있어요. 쓰지 않는 버전을 삭제해 주세요.", "no-film": "이 버전의 영상이 없어요.",
+  sides: { values: "조절", camera: "카메라", wishes: "대화", versions: "버전", found: "AI 리뷰" }, mend: "영역 선택", mendHere: "수정 요청", memoHead: "선택 항목", memoLead: "영역 안의 주요 물체예요. 화면이나 장면 목록에서 눌러 추가할 수 있어요.", memoEmpty: "빈 영역이에요. 여기에 만들 것을 적어 주세요.", memoAsk: "어떻게 바꿀까요? 예: 선물을 더 크게",
   send: "보내기", sending: "보내는 중…", drop: "취소", withdraw: "요청 취소", deaf: "연결된 에이전트가 없어요. Claude Code에 “스튜디오 이어서 봐 줘”라고 말하면 이어져요.",
   hintNone: "원하는 변경을 적어 보내세요. 예: “별을 더 크게”, “8초에서 조금 물러나 줘”. 한 부분만 바꾸려면 [영역 선택]을 쓰거나 화면에서 물체를 누르세요.", hintSent: "보냈어요. 이어서 다른 곳도 고를 수 있어요.",
   status: { sent: "대기 중", read: "확인함", working: "작업 중", replied: "확인 필요", answered: "답변 도착", applied: "적용됨", declined: "미적용", withdrawn: "취소됨", closed: "완료", undone: "적용 취소됨" }, again: "먼저 적용한 수정과 같은 곳을 건드려서, 에이전트가 그 위에 다시 맞추고 있어요.",
@@ -67,7 +73,13 @@ const EN = {
   blender: "Blender stopped: ", slow: "Rebuilds the scene, which takes a few seconds.", building: "Rebuilding the scene in Blender…",
   zoomHint: "Wheel to zoom", tune: "Tune", around: "Free view", solid: "Solid", opening: "Opening the scene in Blender…", retry: "Try again", noGL: "This browser cannot draw 3D. Turn on hardware acceleration.",
  
-  sides: { values: "Adjust", camera: "Camera", wishes: "Chat", found: "AI Review" }, mend: "Select area", mendHere: "Request change", memoHead: "Selection", memoLead: "The main objects inside the area. Click more in the picture or the scene list to add them.", memoEmpty: "This area is empty. Describe what to build here.", memoAsk: "How should it change? For example: make the presents bigger",
+  verLead: "Save a state you like under a name. Later you can open it and go on from there, or compare it with the scene as it is now.", verName: "Name (e.g. The calm one)", verSave: "Save this state", verFirst: "First version", verNo: n => `Version ${n}`, verHere: "Current",
+  verNotes: s => `With request ${s}`, verOpen: "Open", verOpening: "Opening…", verOpenYes: "Discard and open", verCompare: "Compare", verCompareEnd: "Stop", verRename: "Rename", verKeep: "Save as version", verFilm: "Download video", verDrawing: "drawing… the first time takes a little",
+  verDirty: "Some values are not saved yet. Saving now includes them.", verSame: s => `The scene now: ${s}`, verSince: s => `Changed since “${s}”. Not saved as a version yet.`, verNever: "The scene is not saved as a version yet.", verLose: "Some values are not saved. Opening this discards them.",
+  verSaved: s => `Saved: ${s}`, verOpened: s => `Opened: ${s}. The scene from before is still among the versions or the changes.`, verGone: s => `Deleted: ${s}`, verGoneFilm: s => `Deleted with its video: ${s}`,
+  verAutos: "Changes", verAutoNote: "Recorded by itself each time you save or apply something. The last 20 are kept, so save as a version what should stay.", verWhy: { applied: s => `Request ${s} applied`, undone: s => `Request ${s} undone`, save: () => "Values saved", other: () => "Changed outside the studio" },
+  "version-gone": "This version was deleted.", "first-stays": "The first version cannot be deleted.", "too-many-versions": "Up to 100 versions can be saved. Delete one you do not need.", "no-film": "This version has no video.",
+  sides: { values: "Adjust", camera: "Camera", wishes: "Chat", versions: "Versions", found: "AI Review" }, mend: "Select area", mendHere: "Request change", memoHead: "Selection", memoLead: "The main objects inside the area. Click more in the picture or the scene list to add them.", memoEmpty: "This area is empty. Describe what to build here.", memoAsk: "How should it change? For example: make the presents bigger",
   send: "Send", sending: "Sending…", drop: "Cancel", withdraw: "Cancel request", deaf: "Your agent is not connected. Tell Claude Code “keep watching the studio” and it will pick this up.",
   hintNone: "Write what should change, such as “a bigger star” or “step back a little at 8 s”. For one part only, use [Select area] or click an object in the picture.", hintSent: "Sent. You can select the next part now.",
   status: { sent: "Queued", read: "Read", working: "Working", replied: "Needs review", answered: "Answered", applied: "Applied", declined: "Skipped", withdrawn: "Canceled", closed: "Read", undone: "Undone" }, again: "This touches the same place as a change you applied first. Your agent is fitting it on top.",
@@ -114,7 +126,7 @@ const letter = e => /^[ -~]+$/.test(e.key) && e.key !== "Process" || !/^Key[A-Z]
 const BACK = $("undo").innerHTML, RAMP = ".,:;-~=+i*tcoezXdq0#%&8W@", FILM = 12;
 
 const version = document.querySelector('meta[name="studio-version"]').content;
-let state = null, values = {}, frame = null, saving = false, view = "now";
+let state = null, values = {}, frame = null, saving = false, view = "now", versus = null;      // versus: the version that stands in the place of the saved picture
 let shown = 0, asked = 0, busy = false, again = false, jobSeen = "idle", notes = {};
 let past = [], future = [], mark = "{}";                       // undo history; `mark` is the last settled set of values
 let zoom = 0, panX = 0, panY = 0, cut = .5;                     // zoom 0 = fit
@@ -187,7 +199,7 @@ function buttons() {
   $("diff").hidden = !n;
   $("count").textContent = T.count(n);
   $("list").replaceChildren(...diff.flatMap(k => [make("dt", "", k.label), told(k, "old", k.value), told(k, "now", values[k.id])]), ...(path ? [make("dt", "", T.way), make("dd"), make("dd", "now", T.wayMoved(way.differ(values["@camera"], state.camera)))] : []));
-  memo.sides(n); found.show(); way.panel();
+  memo.sides(n); found.show(); vers.show(); way.panel();
   $("save").disabled = !n || saving;
   $("save").textContent = saving ? T.saving : n ? T.save : T.nothing;
 }
@@ -309,8 +321,9 @@ async function draw() {
   busy = false;
 }
 
+const called = name => name === "saved" && versus && vers.get(versus) ? vers.name(vers.get(versus)) : T[name];
 function late(name, why) { if (name === "now") $("panes").classList.toggle("tell", !!why);                                      // the picture still shows another moment: say so
-  for (const p of document.querySelectorAll(`img[data-pic=${name}]`)) p.classList.toggle("late", !!why); for (const t of document.querySelectorAll(`[data-of=${name}]`)) t.textContent = T[name] + (why ? ` (${why})` : ""); layout();
+  for (const p of document.querySelectorAll(`img[data-pic=${name}]`)) p.classList.toggle("late", !!why); for (const t of document.querySelectorAll(`[data-of=${name}]`)) t.textContent = called(name) + (why ? ` (${why})` : ""); layout();
 }
 function rough(on) { $("panes").classList.toggle("tell", on); for (const p of document.querySelectorAll("img[data-pic=now]")) p.classList.remove("late"); for (const t of document.querySelectorAll("[data-of=now]")) t.textContent = T.now + (on ? ` (${T.rough})` : ""); layout(); }
 
@@ -318,28 +331,28 @@ let savedFor = null;
 async function reference() {                                    // the picture to compare with, only when a view shows it
   try {
     if (view === "photo" && !url.photo) await put("photo", await api("/api/still", { kind: "photo" }));
-    const want = frame;
-    if ((view === "side" || view === "wipe") && savedFor !== want) {
-      late("saved", T.loading);
-      const blob = await api("/api/still", { kind: "saved", frame: want });
-      if (want === frame) { savedFor = want; await put("saved", blob); late("saved"); }
+    const want = frame, of = versus, key = `${of || ""}|${want}`;
+    if ((view === "side" || view === "wipe") && savedFor !== key) {
+      late("saved", of ? T.verDrawing : T.loading);
+      const blob = of ? await api("/api/version-picture", { id: of, frame: want }) : await api("/api/still", { kind: "saved", frame: want });
+      if (want === frame && of === versus) { savedFor = key; await put("saved", blob); late("saved"); }
     }
     note("ref", "");
-  } catch (e) { note("ref", e.code ? say(e) : ""); }
+  } catch (e) { if (e.code === "interrupted") return void setTimeout(reference, 400); note("ref", e.code ? say(e) : ""); }
 }
 
-function compare(next) { memo.close(); hint(""); if (look.on) tab(false); viewAs(next); }
+function compare(next) { if (versus && next !== "wipe") { versus = savedFor = null; put("saved", null); vers.show(); } memo.close(); hint(""); if (look.on) tab(false); viewAs(next); }
 function viewAs(next) {
   view = next;
-  for (const b of $("views").children) { const on = b.dataset.view === view; b.setAttribute("aria-checked", on); b.tabIndex = on ? 0 : -1; }
+  for (const b of $("views").children) { const on = b.dataset.view === view; b.setAttribute("aria-checked", on); b.tabIndex = on ? 0 : -1; if (b.dataset.view === "side") b.textContent = versus ? T.sides.versions : T.views.side; }
   const pane = (...pics) => {
     const p = make("div", "pane");
     for (const name of pics) {
-      const i = make("img", name === "now" ? "live" : ""); i.dataset.pic = name; i.alt = T[name]; i.draggable = false;
+      const i = make("img", name === "now" ? "live" : ""); i.dataset.pic = name; i.alt = called(name); i.draggable = false;
       if (url[name]) i.src = url[name];
       p.append(i);
     }
-    for (const name of pics) { const t = make("span", "tag" + (name === "now" ? " new" : ""), T[name]); t.dataset.of = name; p.append(t); }
+    for (const name of pics) { const t = make("span", "tag" + (name === "now" ? " new" : ""), called(name)); t.dataset.of = name; p.append(t); }
     return p;
   };
   const panes = { now: [["now"]], photo: [["photo"], ["now"]], side: [["saved"], ["now"]], wipe: [["now", "saved"]] }[view].map(p => pane(...p));
@@ -506,7 +519,7 @@ async function poll() {
     note("version", !s.version || s.updated ? T.restart : s.version !== version ? T.reloadPage : "");
     if (!saving && saves === look.saves) {
       if (!state || s.revision !== state.revision || kept(s) !== kept(state)) load(s);      // also when another window, or this one just before it was reloaded, saved
-      job(s.job); if (s.job.state !== "running") $("restyle").hidden = !s.restyle; state.restyle = s.restyle; found.told(s.review); const was = talk.behind; talk.behind = trace.behind(s.behind); if (was !== talk.behind) talk.draw(); memo.told(s.notes, s.listening); video.told(s.film); record.box(s.first);
+      job(s.job); if (s.job.state !== "running") $("restyle").hidden = !s.restyle; state.restyle = s.restyle; found.told(s.review); const was = talk.behind; talk.behind = trace.behind(s.behind); if (was !== talk.behind) talk.draw(); memo.told(s.notes, s.listening); vers.told(s.versions); video.told(s.film); record.box(s.first);
     }
   } catch (e) {
     if (e.code === "not-open") opened = false;                   // the studio was restarted

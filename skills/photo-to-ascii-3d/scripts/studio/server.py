@@ -1,6 +1,7 @@
 """The studio's local web server. It knows nothing about ASCII: `open_project(path)` gives an object with
 state(), preview(values, frame, fine), still(kind, frame), space(values, frame, shapes), look(values, frame, view),
-save(values, frame), restyle_args(), out, note(...), review(...), note_picture(...), draft(id), merge(ids, back), rebase(id, why), close(), and errors that carry .code and .detail.
+save(values, frame), restyle_args(), out, note(...), review(...), note_picture(...), draft(id), merge(ids, back), rebase(id, why),
+version(folder), become(texts), moment(frame), film_file(), files_of_scene(), close(), and errors that carry .code and .detail.
 
 Only this machine may talk to it: it listens on 127.0.0.1, checks Host and Origin, and every /api call needs a token.
 The token is written into the page itself, so the plain address always works. Another web site cannot read it: the
@@ -22,12 +23,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from studio import ask, film, first, making, manifest, mirror, notes, review, shelf
+from studio import ask, film, first, making, manifest, mirror, notes, review, session, shelf, versions
 
 WEB = Path(__file__).resolve().parent / "web"
 PAGE, HOME, FIRST = ("index.html", "text/html"), ("home.html", "text/html"), ("first.html", "text/html")
 STATIC = {"/base.js": ("base.js", "text/javascript"), "/shelf.js": ("shelf.js", "text/javascript"), "/home.js": ("home.js", "text/javascript"), "/record.js": ("record.js", "text/javascript"), "/trace.js": ("trace.js", "text/javascript"), "/clip.js": ("clip.js", "text/javascript"), "/first.js": ("first.js", "text/javascript"), "/app.js": ("app.js", "text/javascript"), "/space.js": ("space.js", "text/javascript"),
-          "/look.js": ("look.js", "text/javascript"), "/memo.js": ("memo.js", "text/javascript"), "/way.js": ("way.js", "text/javascript"), "/chat.js": ("chat.js", "text/javascript"), "/review.js": ("review.js", "text/javascript"), "/film.js": ("film.js", "text/javascript"), "/split.js": ("split.js", "text/javascript"), "/style.css": ("style.css", "text/css")}
+          "/look.js": ("look.js", "text/javascript"), "/memo.js": ("memo.js", "text/javascript"), "/way.js": ("way.js", "text/javascript"), "/chat.js": ("chat.js", "text/javascript"), "/review.js": ("review.js", "text/javascript"), "/film.js": ("film.js", "text/javascript"), "/split.js": ("split.js", "text/javascript"), "/versions.js": ("versions.js", "text/javascript"), "/style.css": ("style.css", "text/css")}
 LOCAL = {"127.0.0.1", "localhost"}
 STATIC |= {f"/{n}": (n, "font/woff2") for n in (f"Pretendard-{w}.subset.woff2" for w in ("Regular", "Medium", "SemiBold"))}
 MAX_BODY, MAX_NOTE = 64 * 1024, 1024 * 1024               # a note lists the objects it is about
@@ -98,6 +99,9 @@ class Studio:
         self.site, self.job = site or Site(), job or Job()
         self.closed = threading.Event()
         notes.settle(self.project.out, True)
+        versions.settle(self.project.out, True)
+        versions.ensure(self.project)
+        self.filmed, self.filming = None, threading.Lock()      # the video that versions have been given already
         notes.beat(self.project.out)
         threading.Thread(target=self.beat, daemon=True).start()
         self.mirror = talk or self._talk()
@@ -142,8 +146,9 @@ class Studio:
         self.refresh()
         now = self.project.state()
         film_ = now["film"]
+        self._share_film(film_)
         behind = {"kind": "render", "done": film_["ready"], "of": film_["frames"]} if film_["state"] == "busy" else making.behind(self.project.out)
-        return {**now, "behind": behind, "first": ask.record(self.path.parent), "notes": notes.listing(self.project.out), "listening": self.listening(), "review": review.current(self.project.out), "revision": f"{self.boot}/{self.revision}", "error": self.error, "job": self.job.state, **self.site.facts()}
+        return {**now, "behind": behind, "first": ask.record(self.path.parent), "notes": notes.listing(self.project.out), "listening": self.listening(), "review": review.current(self.project.out), "versions": versions.listing(self.project), "revision": f"{self.boot}/{self.revision}", "error": self.error, "job": self.job.state, **self.site.facts()}
 
     def listening(self):
         got = [notes.listening(d) for d in (self.project.out, self.home) if d]
@@ -196,15 +201,21 @@ class Studio:
 
     def compare(self, n, ahead=False):
         """Before and after of comment n."""
-        def trial():
-            if c["stop"]:
-                raise Interrupted
-            return self.draft(n)
+        def draw(stop):
+            def trial():
+                if stop():
+                    raise Interrupted
+                return self.draft(n)
+            return self.project.review(n, trial)
+        return self._giving_way(draw, ahead)
+
+    def _giving_way(self, draw, ahead):
+        """draw(stop), which can take long: what the user asks for meanwhile goes first (`_first`)."""
         with self.drawing:
             self._here()
             c = self.comparing = {"ahead": ahead, "stop": False}
             try:
-                return self.project.review(n, trial)
+                return draw(lambda: c["stop"])
             except Exception:
                 if c["stop"]:
                     raise Interrupted from None
@@ -233,6 +244,7 @@ class Studio:
             p = self.project
             for n in ids:
                 notes.may(p.out, n, word)
+            versions.keep(p)
             bad = {n: why for n, why in p.merge(ids if word == "applied" else ids[::-1], word == "undone", self.trial).items() if why is not None}
             if word == "undone" and len(bad) == len(ids):
                 raise notes.NoteError("undo-overlaps")
@@ -244,10 +256,97 @@ class Studio:
             if len(bad) < len(ids):
                 self.seen = (0, 0, 0)                          # read again even within one tick of the file's clock
                 self.refresh()
+                versions.keep(self.project, word, [n for n in ids if n not in bad])
         if word == "applied":
             for n, why in bad.items():
                 self.alone(lambda p: p.rebase(n, why))
         return {**self.state(), "overlaps": sorted(bad)}
+
+    # ---- versions
+
+    def save(self, values, frame):
+        versions.keep(self.project)
+        got = self.project.save(values, frame)
+        versions.keep(self.project, "save", changes=got["changed"])
+        return got
+
+    def version(self, d):
+        """What the user does with versions. -> state, with `made`: the id of a new one."""
+        do, n, out, made = d.get("do"), d.get("id"), self.project.out, None
+        if do == "open":
+            self._become(n)
+        elif do == "save":
+            made = versions.save(self.project, d.get("name", ""))
+        elif do == "rename":
+            versions.rename(out, n, d.get("name", ""))
+        elif do == "delete":
+            versions.delete(out, n)
+        elif do == "restore":
+            versions.restore(out, n)
+        else:
+            raise versions.VersionError("bad-request", "do")
+        return {**self.state(), "made": made}
+
+    def _become(self, n):
+        with self.reloading, self._first():             # as for a request that goes in
+            p = self.project
+            texts, about = versions.texts(p, n), next(v for v in versions.listing(p)["list"] if v["id"] == n)
+            if not about["same"]:
+                versions.keep(p)
+                step = p.become(texts)
+                versions.opened(p.out, n)
+                session.record(p.out, {"event": "version", "id": n, "name": about["name"] or f"no. {about['no']}", "inside": about["notes"], "next": step, "changed": step != "none"})
+                self._end_trial()
+                self.seen = (0, 0, 0)
+                self.refresh()
+                if self.error:
+                    raise versions.VersionError("not-opened", self.error)
+
+    def version_picture(self, n, frame, ahead=False):
+        """A moment of a version. It is drawn once; while nobody waits for it (`ahead`) it gives way to anything else."""
+        out = self.project.out
+        if type(frame) is not int or frame < 1:
+            raise versions.VersionError("bad-request", "frame")
+        p = versions.shot(out, n, frame)
+        if not p.is_file():
+            def draw(stop):
+                if p.is_file():
+                    return
+                if versions.same(self.project, n):
+                    got = self.project.moment(frame)
+                else:
+                    key = ("version", n)
+                    if self.trial_of != key:
+                        self._end_trial()
+                        if stop():
+                            raise Interrupted
+                        self.trial, self.trial_of = self.project.version(versions.files(out, n)), key
+                    got = self.trial.moment(frame)
+                p.parent.mkdir(exist_ok=True)
+                tmp = p.with_suffix(".part")
+                tmp.write_bytes(got)
+                tmp.replace(p)
+            self._giving_way(draw, ahead)
+        return shelf.jpeg(p) if ahead else (p.read_bytes(), "image/jpeg")
+
+    def _share_film(self, now):
+        """A video that was finished belongs to the versions that are this scene. Copied beside the answer: it can be large."""
+        mp4 = None if now["state"] == "busy" or self.job.running() or not now["fresh"] else self.project.film_file()
+        if not mp4 or not self.filming.acquire(blocking=False):
+            return
+        try:
+            key = mp4.stat().st_mtime_ns, [(v["id"], v["same"]) for v in versions.listing(self.project)["list"]]
+        except OSError:
+            key = self.filmed
+        if key == self.filmed:
+            return self.filming.release()
+        def copy(project):
+            try:
+                versions.take_film(project, mp4, [n for n, same in key[1] if same])       # not those that are the scene by now: it may have changed since
+                self.filmed = key
+            finally:
+                self.filming.release()
+        threading.Thread(target=copy, args=(self.project,), daemon=True).start()
 
     def live(self, d):
         """A step of the agent, from the hook in Claude Code. Shown only while it is at something of this studio."""
@@ -298,6 +397,7 @@ class Studio:
             try:
                 notes.beat(self.project.out)
                 notes.settle(self.project.out)
+                versions.settle(self.project.out)
             except OSError:
                 pass
 
@@ -320,6 +420,7 @@ class Studio:
 
     def _leave(self):
         notes.settle(self.project.out, True)
+        versions.settle(self.project.out, True)
         notes.gone(self.project.out)
         self._end_trial()
         self.project.close()
@@ -637,7 +738,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/still":
             return self._answer(lambda: s.still(d.get("kind"), d.get("frame")))
         if path == "/api/save":
-            return self._answer(lambda: s.project.save(d.get("values", {}), d.get("frame")))
+            return self._answer(lambda: s.save(d.get("values", {}), d.get("frame")))
         if path == "/api/note":
             return self._answer(lambda: s.alone(lambda p: p.note(d)) and s.state())
         if path == "/api/more":
@@ -654,6 +755,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._answer(lambda: s.cancel(d.get("what")))
         if path == "/api/verdict":
             return self._answer(lambda: s.verdict(d.get("ids"), d.get("verdict")))
+        if path == "/api/versions":
+            return self._answer(lambda: s.version(d))
+        if path == "/api/version-picture":
+            return self._answer(lambda: s.version_picture(d.get("id"), d.get("frame"), bool(d.get("small"))))
+        if path == "/api/version-film":
+            return self._answer(lambda: versions.film(s.project.out, d.get("id")))
         if path == "/api/restyle":
             return self._answer(lambda: s.restyle() or {"job": s.job.state})
         self._send(404, {"error": "not-found"})

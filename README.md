@@ -212,7 +212,7 @@ project without its location and camera data.
 The picture is either the *Video* or *Free view*: go round the scene from any
 side and at any moment, as solid shapes drawn by the browser, or as characters,
 drawn by Blender once the camera rests. Beside it, in a panel you can make wider or
-narrower by its edge, are four tabs:
+narrower by its edge, are five tabs:
 
 - **Adjust:** turn the values with the picture beside the photo or the saved
   version. *Save* changes only those numbers in `scene.py`.
@@ -221,6 +221,9 @@ narrower by its edge, are four tabs:
   up to the neighbouring points bends; the full render follows the same path.
   *Preview* shows it through the video's camera, before or after saving.
   Every saved path stays in a list: play an older one, or go back to it.
+- **Versions:** save the scene as it is under a name, as often as you like: with requests 1 and 2
+  in it, and later once more with 1 to 5. Open a saved one to go on from there, set it beside the scene as it
+  is now, or download its video. Each change is also recorded by itself for a while.
 - **AI Review:** press *Request review*, or save a change to the camera or the scene: Claude looks at the whole video,
   lists what it saw and suggests what would make it better. Click
   a time to play that part, try a suggestion with one click, then save it or undo it.

@@ -359,7 +359,7 @@ main:has(#review:not([hidden])) :is(#panes, #space) { visibility: hidden; }     
 #wishdrop:hover:enabled { background: var(--rise2); }
 #wishask { display: grid; gap: 10px; padding: 12px 20px; border-top: 1px solid var(--line); font-size: 13px; }
 @media (max-width: 1240px) { #work { bottom: 66px; } }
-#gone { display: flex; justify-content: space-between; gap: 14px; margin: 0 20px 14px; padding: 9px 12px; border-radius: var(--r); background: var(--raise); font-size: 13px; }
+.gone { display: flex; justify-content: space-between; gap: 14px; margin: 0 20px 14px; padding: 9px 12px; border-radius: var(--r); background: var(--raise); font-size: 13px; }
 .late { opacity: .35; }
 .with { color: var(--soft); font-size: 12.5px; }
 
@@ -467,7 +467,7 @@ body:has(#split.held) :is(#port, aside) { pointer-events: none; }
 @media (max-width: 1240px) { #picked .acts { flex-wrap: wrap; } }
 #wishscroll { display: flex; flex-direction: column; }
 #wishhint.bad { order: 1; padding: 14px 6px 0; }                 /* below the request that waits */
-aside:has(#wishes:not([hidden])) :is(#after, #gone) { order: -1; }      /* the message field never moves */
+aside:has(#wishes:not([hidden])) :is(#after, .gone) { order: -1; }      /* the message field never moves */
 aside #sides { order: -2; }
 
 /* a click on the picture picks the object there */
@@ -618,8 +618,8 @@ footer > button { min-height: 40px; }
 .tip { padding: 13px 15px 15px; border: 0; border-radius: 12px; background: var(--card); box-shadow: inset 0 1px 0 rgb(255 255 255 / .09); }
 .tip h3 { font-size: 14.5px; }
 #foundtext { font-size: 14px; }
-#pending, #gone { margin: 0 16px 14px; padding: 9px 16px; }
-#gone { border-radius: var(--r); background: var(--field); box-shadow: var(--well); }
+#pending, .gone { margin: 0 16px 14px; padding: 9px 16px; }
+.gone { border-radius: var(--r); background: var(--field); box-shadow: var(--well); }
 
 /* the talk: a request is a heading, with the picture of what came of it */
 #wishlist { gap: 24px; }
@@ -841,3 +841,30 @@ body.home { display: block; height: auto; min-height: 100%; padding: 0 20px 40px
 .playbar input { flex: 1; min-width: 0; }
 .playbar input:disabled { opacity: .5; cursor: default; }
 .playbar span { flex: none; }
+
+/* versions: a picture, its name, what can be done with it */
+#versions { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px; padding: 0 16px 16px; font-size: 13px; scrollbar-width: thin; scrollbar-color: #5d6168 transparent; }
+#versions p { margin: 0; color: var(--soft); }
+#versions ol { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+#vernew { flex: none; display: flex; gap: 8px; }
+#versions input { flex: 1; min-width: 0; width: 100%; min-height: 36px; padding: 0 12px; border: 0; border-radius: var(--r); background: var(--field); box-shadow: var(--well); color: var(--text); font: inherit; }
+#versave { flex: none; padding: 0 14px; border-radius: var(--r); background: var(--main); color: #17181b; font-weight: 600; box-shadow: var(--up); }
+#versave:hover:enabled { background: #fff; }
+.ver { display: flex; gap: 13px; padding: 10px; border-radius: 12px; background: var(--card); box-shadow: inset 0 1px 0 rgb(255 255 255 / .09); }
+.ver > div { flex: 1; min-width: 0; display: grid; gap: 5px; align-content: start; }
+.ver .pic { flex: none; align-self: start; width: 68px; padding: 0; border-radius: 7px; overflow: hidden; background: #000; }
+.ver .pic:disabled { opacity: 1; }
+.ver .pic img:not([src]) { visibility: hidden; }
+.ver .pic img { display: block; width: 100%; max-height: 130px; object-fit: cover; }
+.ver h3 { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.ver h3 b { flex: none; padding: 0 7px; border-radius: 6px; background: var(--rise); font-size: 11.5px; line-height: 19px; font-weight: 500; }
+.ver .acts { flex-wrap: wrap; align-items: center; gap: 2px 5px; margin-top: 3px; }
+.ver .acts button { padding: 0 9px; }
+.ver .acts .link { min-height: 28px; margin: 0; padding: 0 2px; border: 0; background: none; box-shadow: none; color: var(--soft); font-size: 12.5px; }
+.ver .acts .link:hover:enabled { background: none; color: var(--text); }
+.ver .sure { display: grid; gap: 7px; }
+.ver .sure p { color: var(--text); }
+#verautos { flex: none; }
+#verautolist { margin-top: 8px !important; }
+#verautolist .ver { padding: 9px 0; border-radius: 0; background: none; box-shadow: none; border-top: 1px solid var(--line); }
+#verautolist h3 { font-size: 13px; font-weight: 500; }

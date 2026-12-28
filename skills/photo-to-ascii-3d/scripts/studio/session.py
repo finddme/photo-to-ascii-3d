@@ -100,12 +100,12 @@ def count_since(out, n):
     """How often the studio itself wrote the scene since comment n was sent (or sent back)."""
     log = events(out)
     at = max((i for i, e in enumerate(log) if e.get("event") in ("note", "overlap", "more") and e.get("id") == n), default=-1)
-    return sum(e.get("event") in ("save", "applied", "undone") for e in log[at + 1:])
+    return sum(e.get("event") in ("save", "applied", "undone", "version") for e in log[at + 1:])
 
 
 def record(out, event):
     p = Path(out) / "studio" / "session.json"
     p.parent.mkdir(parents=True, exist_ok=True)
     log = events(out)
-    log.append({"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "time": round(time.time(), 1), **event})
+    log.append({"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "time": round(time.time(), 3), **event})
     write_atomic(p, json.dumps({"events": log}, ensure_ascii=False, indent=2) + "\n")

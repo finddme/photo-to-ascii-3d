@@ -632,6 +632,10 @@ class Project:
             raise notes.NoteError("note-gone")
         return Project(self.path, blender=self.exe, draft=self._fitted(n, d))
 
+    def version(self, folder):
+        """The scene as the files in this folder make it: another project, with a Blender of its own."""
+        return Project(self.path, blender=self.exe, draft=folder)
+
     def _moved_on(self, d):
         """Whether the scene has changed since the comment was made."""
         return any(p.read_bytes() != (d / "was" / notes.kept(self.path.parent, p)).read_bytes() for p in self.files_of_scene())
@@ -801,7 +805,8 @@ class Project:
             return wrong
 
     def _tell_converter(self, render):
-        """The converter's values stand in the rendered frames too: bring them in line with the scene."""
+        """The converter's values stand in the rendered frames too: bring them in line with the scene. -> whether they were others"""
+        moved = False
         for folder in FOLDERS:
             p = self.out / folder / "meta.json"
             if p.is_file():
@@ -812,7 +817,56 @@ class Project:
                     if key in render:
                         meta["render"][key] = render[key]
                 if json.dumps(meta["render"], sort_keys=True) != old:
+                    moved = True
                     session.write_atomic(p, json.dumps(meta))
+        return moved
+
+    def become(self, texts):
+        """Another version of the scene takes the place of this one. texts: {path: text}. -> what the video needs now."""
+        with self.lock:
+            m = manifest.load(self.path, texts.get(self.path))
+            start = {p: p.read_bytes().decode("utf-8") if p.is_file() else None for p in texts}
+            for p in texts:
+                if p != self.path:
+                    ast.parse(texts[p])
+            render = self._builds(texts) if m["code"] == self.m["code"] and m["scene"] == self.m["scene"] else None
+            if render is None and m["code"] in texts:   # no Blender to ask: the values that can be turned here can be read from the code
+                render = copy.deepcopy(self.render)
+                for t in (t for k in m["knobs"] for t in self._targets(k) if knobs.kind(t) == "instant"):
+                    try:
+                        v = patch.read(texts[m["code"]], t)
+                    except patch.PatchError:
+                        continue
+                    if v is not None:
+                        knobs.put(render, t, v)
+            stamp = knobs.fingerprint(self.src)
+            for d in FOLDERS:                           # passes without a stamp: remember which code we took them for
+                p = self.out / d
+                if p.is_dir() and not (p / "scene.sha256").is_file() and not (p / "scene.assumed").is_file():
+                    session.write_atomic(p / "scene.assumed", stamp + "\n")
+            for p in texts:
+                if texts[p] != start[p]:
+                    if start[p] is not None:
+                        session.keep(self.out, p)
+                    session.write_atomic(p, texts[p])
+            other = render is not None and self._tell_converter(render)
+            self.src = texts.get(m["code"], self.src)
+            if self._stale():
+                return "render"
+            return "restyle" if other and self.has_full() else "none"
+
+    def film_file(self):
+        """The finished video, when it is whole and shows the scene as it is."""
+        mp4, last = self.out / f"{self.m['scene'].stem}.mp4", self.out / FULL / f"{self.render['frames']:04d}.exr"
+        try:
+            return mp4 if self._film()["fresh"] and mp4.stat().st_mtime >= last.stat().st_mtime else None
+        except OSError:
+            return None
+
+    def moment(self, frame):
+        """JPEG of a moment of the video, sharp. For a version, whose frames were never rendered."""
+        self._open({})                                  # it knows how long it is only once it is open
+        return self._jpeg(Image.fromarray(self._draw({}, max(1, min(frame, self.render["frames"])), {"own": True, "fine": True})["image"]))[0]
 
     def rebase(self, n, why):
         """Comment n did not fit on the code as it is now: give it back to the agent, starting from that code."""
@@ -898,7 +952,7 @@ class Project:
         film = self.m["out"] / f"{self.m['scene'].stem}.mp4"
         if self.stale or not self.has_full() or not film.is_file():
             return False
-        return any(e.get("event") == "save" and e.get("next") == "restyle" and e.get("changed") and session.moment(e) > film.stat().st_mtime for e in session.events(self.out))
+        return any(e.get("event") in ("save", "version") and e.get("next") == "restyle" and e.get("changed") and session.moment(e) > film.stat().st_mtime for e in session.events(self.out))
 
     def restyle_args(self):
         return ["restyle", str(self.m["scene"]), "--out", str(self.m["out"])]

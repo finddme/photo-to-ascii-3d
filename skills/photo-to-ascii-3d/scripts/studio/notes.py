@@ -204,6 +204,11 @@ def judge(out, n, verdict, **more):
     session.record(out, {"event": verdict, "id": n, **more})
 
 
+def mark(out, n, verdict):
+    """Another version of the scene was opened, and this request is in it, or not. One event tells of all of them (versions.py)."""
+    _write(folder(out, n) / "verdict.json", {"verdict": verdict, "at": _now()})
+
+
 GRACE = 10                                              # seconds in which a deletion can be taken back
 
 
@@ -292,6 +297,7 @@ THEN = {"photo": "The user started a new project in the studio from this photo; 
         "applied": "The user took your change into the scene. When no request is open any more, make test frames again (run.py test, same frames as before).",
         "declined": "The user did not want this change; the scene never had it. Nothing to undo. If no request is open now and others were applied, make test frames.",
         "closed": "The user read your answer.", "withdrawn": "The user took the request back: stop working on it.",
+        "version": "The user opened a version of the scene that was saved earlier (`name`): scene.py and studio.json are that one now, and the requests in `inside` are the ones in it. Never put the later state back: it is kept as a version of its own. next=render: make test frames again (run.py test, same frames as before), once, when no request is open. No review, and nothing to answer.",
         "undone": "The user took this change out of the scene again. Make test frames again (run.py test).",
         "overlap": "This change touches the same lines as one the user applied first. `edit` now holds the code with that one in it; your earlier version is in `earlier`. Make the change again there, look, and reply."}
 

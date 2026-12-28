@@ -127,6 +127,13 @@
       <div id="memoline"><textarea id="memotext" rows="2" maxlength="4000"></textarea><button id="boxtool" type="button" aria-pressed="false"></button><button id="memosend" type="button" class="go"></button></div>
     </div>
   </section>
+  <section id="versions" hidden>
+    <p id="verlead" class="lead"></p>
+    <form id="vernew"><input id="vername" type="text" maxlength="60" autocomplete="off"><button id="versave" type="submit" class="go"></button></form>
+    <p id="vernow" role="status"></p>
+    <ol id="verlist"></ol>
+    <details id="verautos" class="fold" open hidden><summary id="verautohead"></summary><p id="verautonote"></p><ol id="verautolist"></ol></details>
+  </section>
   <section id="found" hidden>
     <p id="foundlead" class="lead"></p>
     <button id="foundask" type="button"></button>
@@ -148,7 +155,8 @@
       <button id="save" type="button" class="main"></button>
   </footer>
   <p id="after" role="status"></p>
-  <div id="gone" hidden><span id="gonetext"></span><button id="goneback" type="button" class="link"></button></div>
+  <div id="vergone" class="gone" hidden><span id="vergonetext"></span><button id="vergoneback" type="button" class="link"></button></div>
+  <div id="gone" class="gone" hidden><span id="gonetext"></span><button id="goneback" type="button" class="link"></button></div>
 </aside>
 
 <script src="/base.js"></script>
@@ -163,6 +171,7 @@
 <script src="/chat.js"></script>
 <script src="/review.js"></script>
 <script src="/film.js"></script>
+<script src="/versions.js"></script>
 <script src="/split.js"></script>
 </body>
 </html>

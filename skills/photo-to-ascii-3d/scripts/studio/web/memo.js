@@ -56,16 +56,16 @@ const memo = {
 
   sides(dirty = $("diff").hidden ? 0 : 1) {
     const ready = memo.live().filter(n => n.status === "replied").length, all = memo.live().length;
-    if (!$("sides").firstChild) for (const v of ["wishes", "values", "camera", "found"]) { const b = make("button"); b.type = "button"; b.dataset.side = v; b.setAttribute("role", "radio"); b.addEventListener("click", () => memo.side(v)); $("sides").append(b); }
+    if (!$("sides").firstChild) for (const v of ["wishes", "values", "camera", "versions", "found"]) { const b = make("button"); b.type = "button"; b.dataset.side = v; b.setAttribute("role", "radio"); b.addEventListener("click", () => memo.side(v)); $("sides").append(b); }
     for (const b of $("sides").children) {
       const v = b.dataset.side, n = v === "wishes" ? all : 0, path = v === "camera" && state && bent(), on = v === memo.at;
       b.replaceChildren(T.sides[v], ...(n ? [make("b", ready ? "ready" : "", String(n))] : v === "values" && dirty > (state && bent() ? 1 : 0) || path || v === "found" && found.news ? [make("b", "dot" + (v === "found" ? " ready" : ""))] : []));
       b.setAttribute("aria-checked", on); b.tabIndex = on ? 0 : -1;
     }
-    $("values").hidden = memo.at !== "values"; $("camera").hidden = memo.at !== "camera"; $("foot").hidden = memo.at !== "values" && memo.at !== "camera"; $("pending").hidden = !memo.draft && !$("memotext").value.trim() || memo.at === "wishes"; $("wishes").hidden = memo.at !== "wishes"; $("found").hidden = memo.at !== "found";
+    $("values").hidden = memo.at !== "values"; $("camera").hidden = memo.at !== "camera"; $("foot").hidden = memo.at !== "values" && memo.at !== "camera"; $("pending").hidden = !memo.draft && !$("memotext").value.trim() || memo.at === "wishes"; $("wishes").hidden = memo.at !== "wishes"; $("found").hidden = memo.at !== "found"; $("versions").hidden = memo.at !== "versions";
   },
   async side(v) {
-    const was = memo.at; memo.at = v; if (v !== was) $("after").textContent = ""; if (v !== was && v !== "wishes") memo.close(); if (v === "found") found.read(); memo.sides(); memo.warm(); if (v === was) return;
+    const was = memo.at; memo.at = v; if (v !== was) $("after").textContent = ""; if (v !== was && v !== "wishes") memo.close(); if (v === "found") found.read(); if (v === "versions") vers.show(); memo.sides(); memo.warm(); if (v === was) return;
     if (was === "camera") await way.exit(); if (v === "camera" && memo.at === v) await way.enter();
   },
   title() { const n = memo.live().filter(x => x.status === "replied").length; document.title = (n ? `(${n}) ` : "") + state.title + " – Studio"; },

@@ -13,7 +13,7 @@ from studio import manifest, notes, session
 
 CAMERA = "@camera"
 PATIENCE = 20 * 60                                      # seconds after a save in which the agent may still be looking at it
-CHANGES = ("save", "applied", "undone")                 # events after which the scene is another one
+CHANGES = ("save", "applied", "undone", "version")                 # events after which the scene is another one
 
 
 def _file(out):

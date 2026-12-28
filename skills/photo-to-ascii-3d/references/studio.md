@@ -306,6 +306,7 @@ The words of the page itself are English, or Korean when the user chose that und
 | `applied` | the change is in `scene.py` now. Make test frames again, but only once: when no request is open any more (none with you, none waiting for the user), or the user says they are done. `run.py test scene.py --out out --frames 1,60,120`, with the frame numbers that `out/test/frames` has now. Look at `sheet.png` and `color.png`: requests that were fine alone can clash together. The page reads the new frames by itself |
 | `declined` | not wanted; the scene never had it. The user can still apply it later. If it was the last open one and others were applied, the test frames are due now |
 | `undone` | taken out of the scene again. Other applied changes stay. Test frames again, as above |
+| `version` | the user opened a version of the scene that was saved earlier (tab "Versions"; `name`). `scene.py` and `studio.json` are that one now, and the requests in `inside` are the ones in it; the others count as taken out. Never put the later state back: it is still among the versions. With `next` `render`, test frames again as above, once |
 | `overlap` | it changes the same lines as one that was applied first, or the two do not run together. `edit` holds the code with the other one in it, `earlier` is the folder with your first version. Make the change again in `edit`, look, and reply |
 | `more` | the user goes on about a request you answered ("a bit more"). `text` is new, `said` the talk so far. `edit` still holds your last version: change it further, look, and reply. It counts as open again |
 | `withdrawn` | stop working on it |
@@ -325,6 +326,7 @@ reply when you expect it.
 ## Do not
 
 - start a full render from here without the user's yes (gate B still holds; a `render` event is that yes);
+- change or delete anything in `out/studio/versions/`: those are the user's saved versions;
 - edit `scene.py` or `studio.json` themselves while the studio is open, except when
   the user asks for it in the chat: the page refuses to save over a changed file;
 - write into `out/studio/` yourself, except the files named in `edit`.
