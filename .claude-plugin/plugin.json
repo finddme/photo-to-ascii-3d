@@ -1,9 +1,9 @@
 {
   "name": "photo-to-ascii-3d",
-  "version": "0.1.0",
-  "description": "Turn one photo into a short ASCII-art video with real 3D depth: Claude measures the photo, rebuilds the space in Blender, plans a motion that suits the subject, and converts the render passes into a grid of characters.",
+  "version": "0.2.0",
+  "description": "Turn one photo into a short ASCII-art video with real 3D depth: Claude measures the photo, rebuilds the space in Blender, plans a motion that suits the subject, and converts the render passes into a grid of characters. Comes with a studio: a local page to start from a photo, change values and the camera path with live preview, look round the scene in 3D, ask for changes to a selected area, compare before and after, and keep versions.",
   "author": { "name": "finddme" },
   "repository": "https://github.com/finddme/photo-to-ascii-3d",
   "license": "MIT",
-  "keywords": ["ascii-art", "blender", "video", "3d", "photo"]
+  "keywords": ["ascii-art", "blender", "video", "3d", "photo", "studio"]
 }
